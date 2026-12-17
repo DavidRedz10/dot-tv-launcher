@@ -62,7 +62,10 @@ public final class Mono {
         if (solid < opaque * 0.03f)
             for (int i = 0; i < w * h; i++) alpha[i] = argb[i] >>> 24;
 
-        if (clean) clearCorners(argb, alpha, w, h);
+        if (clean) {
+            clearCorners(argb, alpha, w, h);
+            clearStrays(alpha, w, h);
+        }
 
         int left = w, top = h, right = -1, bottom = -1;
         for (int y = 0; y < h; y++)
@@ -135,6 +138,48 @@ public final class Mono {
             }
             boolean corner = Math.abs(sumX / size - w / 2) > w / 4 && Math.abs(sumY / size - h / 2) > h / 4;
             if (atEdge && corner && size < total / 4)
+                for (int k = 0; k < size; k++) alpha[queue[k]] = 0;
+        }
+    }
+
+    /** Quita grupos pequeños que quedan lejos del resto de la figura, hacia una esquina. */
+    private static void clearStrays(int[] alpha, int w, int h) {
+        int r = Math.max(2, w / 24), total = 0;
+        // La figura engordada: lo que queda a menos de 2r píxeles cuenta como un mismo grupo.
+        boolean[] row = new boolean[w * h], fat = new boolean[w * h];
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++) {
+                if (alpha[y * w + x] <= 40) continue;
+                total++;
+                for (int i = Math.max(0, x - r); i <= Math.min(w - 1, x + r); i++) row[y * w + i] = true;
+            }
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+                if (row[y * w + x])
+                    for (int j = Math.max(0, y - r); j <= Math.min(h - 1, y + r); j++) fat[j * w + x] = true;
+        int[] queue = new int[w * h];
+        for (int start = 0; start < w * h; start++) {
+            if (!fat[start]) continue;
+            int size = 0, end = 0, real = 0;
+            long sumX = 0, sumY = 0;
+            queue[end++] = start;
+            fat[start] = false;
+            while (size < end) {
+                int i = queue[size++], x = i % w, y = i / w;
+                if (alpha[i] > 40) {
+                    real++;
+                    sumX += x;
+                    sumY += y;
+                }
+                int[] next = {x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, y > 0 ? i - w : -1, y < h - 1 ? i + w : -1};
+                for (int j : next)
+                    if (j >= 0 && fat[j]) {
+                        fat[j] = false;
+                        queue[end++] = j;
+                    }
+            }
+            if (real == 0 || real >= total * 0.15f) continue;
+            if (Math.abs(sumX / real - w / 2) > w / 8 && Math.abs(sumY / real - h / 2) > h / 8)
                 for (int k = 0; k < size; k++) alpha[queue[k]] = 0;
         }
     }
