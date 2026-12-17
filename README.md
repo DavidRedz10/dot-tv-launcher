@@ -94,7 +94,8 @@ Las apps se eligen con el botón **+** y se ordenan manteniendo OK sobre una (fl
 soltarla). Arriba a la derecha están **Tema** (automático, claro u oscuro; el automático es claro de 6:00 a
 18:00), **Ajustes** y **Apagar** (30 o 60 minutos). También sirve `--es theme claro`.
 
-Los iconos se muestran como una matriz de 44×44 puntos, generada en el TV a partir del icono de cada app. Si
+Los iconos se muestran en un solo color, sin su fondo. Para verlos como matriz de 44×44 puntos:
+`adb shell am start -n com.davidredz.dotos/.MainActivity --es icons puntos` (con `lisos` vuelven). Si
 prefieres tus propios dibujos, crea una carpeta `icons/` junto a `install.sh` con `youtube.png`, `spotify.png`,
 `netflix.png`, `prime.png` o `disney.png` (figura clara sobre fondo liso) y vuelve a ejecutar el script. Esa
 carpeta no se sube al repo.

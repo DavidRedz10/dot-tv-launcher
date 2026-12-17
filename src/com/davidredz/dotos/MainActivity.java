@@ -89,12 +89,14 @@ public class MainActivity extends Activity {
                 policy().removeActiveAdmin(new ComponentName(this, SleepAdmin.class));
             } catch (Exception ignored) {}
         SharedPreferences.Editor e = prefs().edit();
-        for (String k : new String[] {"name", "city_lat", "city_lon", "apps", "theme"}) {
+        for (String k : new String[] {"name", "city_lat", "city_lon", "apps", "theme", "icons"}) {
             String v = i.getStringExtra(k);
             if (v != null) e.putString(k, v);
         }
         e.apply();
         lastWeather = 0;
+        // Por si cambió el estilo de los iconos.
+        icons.clear();
     }
 
     private SharedPreferences prefs() {
@@ -609,6 +611,10 @@ public class MainActivity extends Activity {
 
         @Override public void icon(String pkg, float x, float y, float size, int color) {
             float screen = Math.min(getWidth() / (float) Ui.WIDTH, getHeight() / (float) Ui.HEIGHT);
+            if (!"puntos".equals(prefs().getString("icons", "lisos"))) {
+                smooth(pkg, x, y, size, color);
+                return;
+            }
             Bitmap b = icons.get(pkg);
             if (b == null) {
                 if (icons.containsKey(pkg)) return;
@@ -624,6 +630,33 @@ public class MainActivity extends Activity {
             float left = Math.round((x + (size - side) / 2) * screen) / screen;
             float top = Math.round((y + (size - side) / 2) * screen) / screen;
             canvas.drawBitmap(b, null, new RectF(left, top, left + side, top + side), paint);
+        }
+
+        /** Figura lisa de un solo color, el estilo por defecto. */
+        private void smooth(String pkg, float x, float y, float size, int color) {
+            Bitmap b = icons.get(pkg);
+            if (b == null) {
+                if (icons.containsKey(pkg)) return;
+                Mono m = custom(pkg);
+                if (m == null) m = shape(pkg);
+                if (m != null) {
+                    b = Bitmap.createBitmap(m.pixels, m.width, m.height, Bitmap.Config.ARGB_8888);
+                    // Al reducirlo en pantalla, los niveles intermedios evitan los dientes de sierra.
+                    b.setHasMipMap(true);
+                }
+                icons.put(pkg, b);
+                if (b == null) return;
+            }
+            // Figuras anchas y cuadradas pesan parecido dentro de la tarjeta.
+            float side = size * 0.68f;
+            float k = (float) Math.min(Math.min(side * 1.2f / b.getWidth(), side / b.getHeight()),
+                    Math.sqrt(side * side * 0.72f / (b.getWidth() * b.getHeight())));
+            float w = b.getWidth() * k, h = b.getHeight() * k;
+            float left = x + (size - w) / 2, top = y + (size - h) / 2;
+            fill(0xFFFFFFFF);
+            paint.setFilterBitmap(true);
+            paint.setColorFilter(new PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN));
+            canvas.drawBitmap(b, null, new RectF(left, top, left + w, top + h), paint);
         }
 
         /** La figura de la app en 44 x 44 puntos. Se dibuja una sola vez por app. */
