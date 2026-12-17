@@ -79,7 +79,7 @@ En **Google TV** el script deja el inicio original activo. Para que el botón Ho
 ## Personalizar
 
     adb shell am start -n com.davidredz.dotos/.MainActivity --es name David \
-      --es city_lat 4.711 --es city_lon -74.072 --es hero "NOCHE DE CINE"
+      --es city_lat 4.711 --es city_lon -74.072
 
 Las apps se eligen con el botón **+**. El diseño está en `src/com/davidredz/dotos/Ui.java`.
 
@@ -93,5 +93,4 @@ Las apps se eligen con el botón **+**. El diseño está en `src/com/davidredz/d
 
 ## Limitaciones
 
-- "Reproducir" abre la primera app de la fila.
 - La vista previa usa iniciales y datos de ejemplo. En el TV salen los iconos reales en blanco y negro.

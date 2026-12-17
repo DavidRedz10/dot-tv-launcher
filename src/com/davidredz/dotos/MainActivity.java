@@ -45,7 +45,8 @@ public class MainActivity extends Activity {
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             refresh();
-            handler.postDelayed(this, 30000);
+            // Justo al cambiar el minuto, para que la hora grande no se atrase.
+            handler.postDelayed(this, 60050 - System.currentTimeMillis() % 60000);
         }
     };
 
@@ -62,11 +63,11 @@ public class MainActivity extends Activity {
         saveConfig(i);
     }
 
-    /** am start ... --es name David --es city_lat 4.711 --es city_lon -74.072 --es hero "TEXTO" */
+    /** am start ... --es name David --es city_lat 4.711 --es city_lon -74.072 */
     private void saveConfig(Intent i) {
         if (i == null) return;
         SharedPreferences.Editor e = prefs().edit();
-        for (String k : new String[] {"name", "city_lat", "city_lon", "hero", "apps"}) {
+        for (String k : new String[] {"name", "city_lat", "city_lon", "apps"}) {
             String v = i.getStringExtra(k);
             if (v != null) e.putString(k, v);
         }
@@ -142,7 +143,6 @@ public class MainActivity extends Activity {
         state.greeting = hour >= 5 && hour < 12 ? "Buenos días," : hour >= 12 && hour < 19 ? "Buenas tardes," : "Buenas noches,";
         state.time = String.format(Locale.US, "%02d:%02d", hour, c.get(Calendar.MINUTE));
         state.name = prefs().getString("name", "David");
-        state.heroTitle = prefs().getString("hero", "TU PELÍCULA DE HOY");
 
         NetworkInfo n = ((ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE)).getActiveNetworkInfo();
         state.network = n == null || !n.isConnected() ? "Sin red"
@@ -249,14 +249,11 @@ public class MainActivity extends Activity {
 
     private void press() {
         if (state.row == 0) {
-            String hero = state.apps.isEmpty() ? null : state.apps.get(0);
-            if (hero != null) start(launchIntent(hero));
-        } else if (state.row == 1) {
             if (state.col == state.apps.size()) chooseApps();
             else start(launchIntent(state.apps.get(state.col)));
         } else {
-            start(new Intent(state.col == 1 ? Settings.ACTION_USAGE_ACCESS_SETTINGS
-                    : state.col == 3 ? Settings.ACTION_WIFI_SETTINGS : Settings.ACTION_SETTINGS));
+            start(new Intent(state.col == 0 ? Settings.ACTION_USAGE_ACCESS_SETTINGS
+                    : state.col == 2 ? Settings.ACTION_WIFI_SETTINGS : Settings.ACTION_SETTINGS));
         }
     }
 
@@ -326,7 +323,7 @@ public class MainActivity extends Activity {
         @Override public boolean onKeyDown(int code, KeyEvent e) {
             int row = state.row, col = state.col;
             if (code == KeyEvent.KEYCODE_DPAD_UP) row = Math.max(0, row - 1);
-            else if (code == KeyEvent.KEYCODE_DPAD_DOWN) row = Math.min(2, row + 1);
+            else if (code == KeyEvent.KEYCODE_DPAD_DOWN) row = Math.min(1, row + 1);
             else if (code == KeyEvent.KEYCODE_DPAD_LEFT) col--;
             else if (code == KeyEvent.KEYCODE_DPAD_RIGHT) col++;
             else if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER) {
