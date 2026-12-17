@@ -9,26 +9,62 @@ Primera versión. **Compilada, pero todavía sin probar en un televisor.**
 Basado en la idea, los scripts de instalación y `HomeButton.java` de [tv-detox](https://github.com/Ansub/tv-detox)
 de Ansub Khan (licencia MIT, ver `LICENSE`). La pantalla de inicio es nueva. Fuente Doto (OFL, `assets/OFL-Doto.txt`).
 
-## Instalar con Claude Code
+## Instalar en 3 pasos
 
-**1. En el TV**, activa el modo desarrollador: Ajustes > Información (o Preferencias del dispositivo >
-Información) y pulsa 7 veces sobre "Compilación". Luego, en Opciones para desarrolladores, activa la
-depuración USB, de red o inalámbrica (el nombre cambia según el TV).
-
-**2. En tu PC**, conectado a la misma red y sin VPN, abre Claude Code y pega esto:
+1. Activa el modo desarrollador en el TV: Ajustes → Preferencias del dispositivo → Información → pulsa
+   "Compilación" 7 veces. Luego activa la depuración USB en Opciones para desarrolladores.
+   [¿Atascado?](#ayuda) Antes, lee las [notas y advertencias](#notas-y-advertencias).
+2. Abre [Claude Code](https://claude.com/claude-code) en tu portátil. El portátil y el TV deben estar en
+   la misma red Wi-Fi.
+3. Pega esto.
 
 ```text
-Instala el launcher Dot OS en mi Android TV. Ya activé el modo desarrollador.
-Usa el repo https://github.com/DavidRedz10/dot-tv-launcher (clónalo y lee el README).
-Haz tú los pasos técnicos y explícame en palabras sencillas lo que deba hacer en el TV.
-1. Si me falta git, adb o una terminal sh, instálalos (pídeme confirmación antes).
-2. Pídeme la IP del TV, conéctate y dime modelo, versión de Android y si es Google TV.
-3. Antes de instalar, explícame qué va a cambiar y cómo se revierte.
-4. Ejecuta install.sh. Usa el APK de dist/, no hace falta compilar.
-5. Pregúntame antes de desactivar cualquier app. No desinstales nada ni uses GOOGLE_TV=1.
-6. Si es Google TV, guíame para activar "Home button" en Accesibilidad.
-7. Verifica que el botón Home abra Dot OS y recuérdame apagar la depuración.
+Ayúdame a limpiar mi Android TV, hacerlo más rápido y ponerle la pantalla de inicio Dot OS.
+Mi TV es un <marca y modelo>.
+
+1. Antes de cambiar nada, dime en palabras sencillas: esto apaga apps del sistema y eso tiene
+   riesgo. Algunos TV se quedaron en el logo o reiniciando, y eres una IA, así que puedes
+   equivocarte. undo.sh y tu lista de cambios vuelven a encender todo. Pídeme confirmar.
+2. Conéctate a mi TV por Wi-Fi. Si me falta git, adb o una terminal sh, instálalos. Guíame en
+   lo que deba tocar en el TV.
+3. Antes de cambiar algo, lista todas las apps en lenguaje claro: cuáles se pueden apagar,
+   cuáles necesita el TV y cuáles uso. Revisa la memoria libre.
+4. Pregúntame antes de cada cambio. Apaga las apps en vez de borrarlas. Lleva una lista de lo
+   que cambiaste y cómo deshacerlo, y agrega cada paquete apagado al archivo del TV
+   /data/local/tmp/dotos-disabled.txt para que undo.sh también lo encienda.
+5. Nunca apagues: Google Play services (com.google.android.gms), Google Play, Ajustes, System
+   UI, apps de configuración inicial, el teclado, Bluetooth, mis entradas HDMI, el sistema de
+   entradas y sintonizador del TV, ni nada que el TV necesite para arrancar. En Google TV o
+   Chromecast, tampoco apagues la pantalla de inicio de Google TV
+   (com.google.android.apps.tv.launcherx). Si tienes dudas, déjalo encendido.
+6. Instala la pantalla de inicio: descarga https://github.com/DavidRedz10/dot-tv-launcher y
+   ejecuta su install.sh con mi TV y estas apps: <tus apps>. Usa el APK de dist/, sin compilar.
+   Si el script quiere apagar la pantalla de inicio del TV, pregúntame; solo si acepto, repite
+   con YES=1. No uses GOOGLE_TV=1. Si es Google TV, guíame para activar "Home button" en
+   Accesibilidad.
+7. Apaga las animaciones y haz que el TV se suspenda a los 5 minutos. Revisa el modelo y
+   pregúntame si es OLED. Deja el protector de pantalla activo salvo que te diga que no es OLED.
+8. Espera 30 segundos tras el último cambio, reinicia el TV una vez y comprueba que arranca
+   bien antes de decir que terminaste. Muéstrame la memoria libre antes y después.
+9. Cuando todo esté revisado, recuérdame apagar la depuración USB, de red e inalámbrica (o las
+   Opciones para desarrolladores). Si queda encendida, otros equipos de mi red pueden pedir
+   controlar el TV. Solo la vuelvo a activar para undo.sh o para actualizar.
 ```
+
+## Ayuda
+
+- **No veo Opciones para desarrolladores:** pulsa "Compilación" 7 veces seguidas. En algunos TV está en
+  Ajustes → Sistema → Información.
+- **No conecta:** confirma que ambos están en la misma red, apaga la VPN y acepta el aviso "¿Permitir
+  depuración?" en el TV.
+- **Quiero volver atrás:** `sh undo.sh <IP_DEL_TV>`.
+
+## Notas y advertencias
+
+- Todavía no está probado en un televisor real.
+- Apagar apps del sistema puede dejar un TV sin arrancar. Úsalo bajo tu propio riesgo.
+- Dot OS no tiene accesos a HDMI: cambia de entrada con el botón del control.
+- En Google TV, deja activa su pantalla de inicio original.
 
 ## Instalar a mano
 
