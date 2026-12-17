@@ -2,6 +2,8 @@
 
 ![Vista previa de la pantalla de inicio de Dot OS](preview/vista-previa.png)
 
+![Vista previa en modo claro](preview/vista-previa-claro.png)
+
 *Vista previa dibujada en el PC, con datos de ejemplo e iniciales en lugar de los iconos.*
 
 Primera versión. **Compilada, pero todavía sin probar en un televisor.**
@@ -81,7 +83,8 @@ En **Google TV** el script deja el inicio original activo. Para que el botón Ho
     adb shell am start -n com.davidredz.dotos/.MainActivity --es name David \
       --es city_lat 4.711 --es city_lon -74.072
 
-Las apps se eligen con el botón **+**. El diseño está en `src/com/davidredz/dotos/Ui.java`.
+Las apps se eligen con el botón **+**. El modo claro u oscuro se cambia con el botón de arriba a la derecha
+(flecha arriba y OK), o con `--es theme claro`. El diseño está en `src/com/davidredz/dotos/Ui.java`.
 
 ## Compilar y previsualizar
 

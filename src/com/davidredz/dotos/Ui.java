@@ -6,8 +6,22 @@ import java.util.List;
 /** Todo el diseño, sobre un lienzo de 1344x756. Aquí se cambia la apariencia. */
 public final class Ui {
     public static final int WIDTH = 1344, HEIGHT = 756, MAX_APPS = 8;
-    static final int BG = 0xFF0B0B0C, CARD = 0xFF1A1A1C, WHITE = 0xFFF4F4F4, GREY = 0xFF9A9A9E,
-            DIM = 0xFF3A3A3E, RED = 0xFFFF3B30;
+    static final int RED = 0xFFFF3B30;
+    // Colores del tema activo; theme() los cambia.
+    static int BG, CARD, FOCUS, FG, GREY, DIM, DOTS, ART;
+
+    /** Aplica el tema claro u oscuro y devuelve el color de fondo. */
+    public static int theme(boolean light) {
+        BG = light ? 0xFFF1F1EE : 0xFF0B0B0C;
+        CARD = light ? 0xFFFFFFFF : 0xFF1A1A1C;
+        FOCUS = light ? 0xFFFFFFFF : 0xFF2C2C30;
+        FG = light ? 0xFF141416 : 0xFFF4F4F4;
+        GREY = light ? 0xFF66666B : 0xFF9A9A9E;
+        DIM = light ? 0xFFC9C9C6 : 0xFF3A3A3E;
+        DOTS = light ? 0xFFD3D3CF : 0xFF222225;
+        ART = light ? 0xFF8E8E92 : 0xFF6A6A70;
+        return BG;
+    }
 
     /** Datos que cambian. */
     public static final class State {
@@ -16,18 +30,20 @@ public final class Ui {
                 storage = "--", storageNote = "", ram = "--";
         public float screenRatio, storageRatio;
         public List<String> apps = new ArrayList<String>(), labels = new ArrayList<String>();
-        /** fila 0: apps y "+"; 1: tarjetas. */
-        public int row = 0, col = 0;
+        /** fila 0: botón de tema; 1: apps y "+"; 2: tarjetas. */
+        public int row = 1, col = 0;
+        public boolean light;
     }
 
     public static int columns(State s, int row) {
-        return row == 0 ? s.apps.size() + 1 : 3;
+        return row == 0 ? 1 : row == 1 ? s.apps.size() + 1 : 3;
     }
 
     public static void draw(G g, State s) {
+        theme(s.light);
         g.rect(0, 0, WIDTH, HEIGHT, 0, BG);
         for (int x = 18; x < WIDTH; x += 34)
-            for (int y = 16; y < HEIGHT; y += 34) g.circle(x, y, 1.6f, 0xFF222225);
+            for (int y = 16; y < HEIGHT; y += 34) g.circle(x, y, 1.6f, DOTS);
         header(g, s);
         art(g);
         clock(g, s);
@@ -39,7 +55,13 @@ public final class Ui {
         g.text("EVERYTHING OS", 68, 70, 19, G.DOT_BOLD, GREY);
         g.circle(68 + g.measure("EVERYTHING OS", 19, G.DOT_BOLD) + 7, 56, 3, RED);
         String status = s.weather + "   ·   " + s.network;
-        g.text(status, WIDTH - 68 - g.measure(status, 16, G.SANS), 69, 16, G.SANS, GREY);
+        g.text(status, WIDTH - 182 - g.measure(status, 16, G.SANS), 69, 16, G.SANS, GREY);
+        // Botón de tema: dice a qué modo se cambia.
+        String mode = s.light ? "Oscuro" : "Claro";
+        g.rect(WIDTH - 162, 46, 94, 34, 17, CARD);
+        g.circle(WIDTH - 143, 63, 5, FG);
+        g.text(mode, WIDTH - 130, 69, 15, G.SANS, FG);
+        if (s.row == 0) g.stroke(WIDTH - 162, 46, 94, 34, 17, FG, 2, false);
     }
 
     /** Figura de puntos, solo decorativa. */
@@ -48,13 +70,13 @@ public final class Ui {
             for (int j = 0; j < 11; j++) {
                 double d = Math.hypot(i - 15, j - 5);
                 float r = (float) Math.max(0.8, 5.2 - d * 0.55);
-                g.circle(922 + i * 14, 148 + j * 14, r, d < 2.3 ? RED : 0xFF6A6A70);
+                g.circle(922 + i * 14, 148 + j * 14, r, d < 2.3 ? RED : ART);
             }
     }
 
     /** La hora es la protagonista; el saludo va debajo, pequeño. */
     private static void clock(G g, State s) {
-        g.text(s.time, 62, 268, 176, G.DOT, WHITE);
+        g.text(s.time, 62, 268, 176, G.DOT, FG);
         String hello = s.greeting + " " + s.name;
         g.text(hello, 70, 318, 21, G.SANS, GREY);
         g.circle(70 + g.measure(hello, 21, G.SANS) + 12, 311, 4, RED);
@@ -63,23 +85,23 @@ public final class Ui {
     private static void apps(G g, State s) {
         for (int i = 0; i <= s.apps.size(); i++) {
             float x = 68 + i * 137.3f, y = 408, size = 108;
-            boolean f = s.row == 0 && s.col == i, add = i == s.apps.size();
+            boolean f = s.row == 1 && s.col == i, add = i == s.apps.size();
             if (f) { x -= 5; y -= 5; size += 10; }
             if (add) {
-                g.stroke(x, y, size, size, 24, f ? WHITE : DIM, 2, true);
-                g.line(x + size / 2 - 11, y + size / 2, x + size / 2 + 11, y + size / 2, f ? WHITE : GREY, 2);
-                g.line(x + size / 2, y + size / 2 - 11, x + size / 2, y + size / 2 + 11, f ? WHITE : GREY, 2);
+                g.stroke(x, y, size, size, 24, f ? FG : DIM, 2, true);
+                g.line(x + size / 2 - 11, y + size / 2, x + size / 2 + 11, y + size / 2, f ? FG : GREY, 2);
+                g.line(x + size / 2, y + size / 2 - 11, x + size / 2, y + size / 2 + 11, f ? FG : GREY, 2);
             } else {
-                g.rect(x, y, size, size, 24, f ? 0xFF2C2C30 : CARD);
+                g.rect(x, y, size, size, 24, f ? FOCUS : CARD);
                 g.icon(s.apps.get(i), x + size / 2 - 29, y + size / 2 - 29, 58);
                 if (f) {
-                    g.stroke(x, y, size, size, 24, WHITE, 2.5f, false);
+                    g.stroke(x, y, size, size, 24, FG, 2.5f, false);
                     g.circle(x + size - 15, y + 15, 4.5f, RED);
                 }
             }
             if (f) {
                 String label = add ? "Elegir apps" : s.labels.get(i);
-                g.text(label, x + size / 2 - g.measure(label, 14, G.SANS) / 2, y + size + 23, 14, G.SANS, WHITE);
+                g.text(label, x + size / 2 - g.measure(label, 14, G.SANS) / 2, y + size + 23, 14, G.SANS, FG);
             }
         }
     }
@@ -95,9 +117,9 @@ public final class Ui {
     private static void card(G g, State s, int i, String head, String value, String foot) {
         float x = 68 + i * 409, y = 602;
         g.rect(x, y, 390, 116, 24, CARD);
-        if (s.row == 1 && s.col == i) g.stroke(x, y, 390, 116, 24, WHITE, 2.5f, false);
+        if (s.row == 2 && s.col == i) g.stroke(x, y, 390, 116, 24, FG, 2.5f, false);
         g.text(head, x + 24, y + 33, 14, G.DOT_BOLD, GREY);
-        g.text(value, x + 24, y + 69, 26, G.SANS, WHITE);
+        g.text(value, x + 24, y + 69, 26, G.SANS, FG);
         g.text(foot, x + 24, y + 94, 13, G.SANS, GREY);
     }
 
@@ -106,7 +128,7 @@ public final class Ui {
         for (int i = 0; i < 24; i++) {
             double a = -Math.PI / 2 + i * Math.PI / 12;
             g.circle(cx + (float) Math.cos(a) * 24, cy + (float) Math.sin(a) * 24, 2.6f,
-                    i < Math.round(ratio * 24) ? WHITE : DIM);
+                    i < Math.round(ratio * 24) ? FG : DIM);
         }
     }
 }

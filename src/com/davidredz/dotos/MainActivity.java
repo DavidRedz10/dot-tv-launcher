@@ -67,7 +67,7 @@ public class MainActivity extends Activity {
     private void saveConfig(Intent i) {
         if (i == null) return;
         SharedPreferences.Editor e = prefs().edit();
-        for (String k : new String[] {"name", "city_lat", "city_lon", "apps"}) {
+        for (String k : new String[] {"name", "city_lat", "city_lon", "apps", "theme"}) {
             String v = i.getStringExtra(k);
             if (v != null) e.putString(k, v);
         }
@@ -143,6 +143,7 @@ public class MainActivity extends Activity {
         state.greeting = hour >= 5 && hour < 12 ? "Buenos días," : hour >= 12 && hour < 19 ? "Buenas tardes," : "Buenas noches,";
         state.time = String.format(Locale.US, "%02d:%02d", hour, c.get(Calendar.MINUTE));
         state.name = prefs().getString("name", "David");
+        state.light = "claro".equals(prefs().getString("theme", "oscuro"));
 
         NetworkInfo n = ((ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE)).getActiveNetworkInfo();
         state.network = n == null || !n.isConnected() ? "Sin red"
@@ -249,6 +250,10 @@ public class MainActivity extends Activity {
 
     private void press() {
         if (state.row == 0) {
+            state.light = !state.light;
+            prefs().edit().putString("theme", state.light ? "claro" : "oscuro").apply();
+            screen.invalidate();
+        } else if (state.row == 1) {
             if (state.col == state.apps.size()) chooseApps();
             else start(launchIntent(state.apps.get(state.col)));
         } else {
@@ -267,7 +272,8 @@ public class MainActivity extends Activity {
             names[i] = label(all.get(i));
             checked[i] = picked.contains(all.get(i));
         }
-        new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+        new AlertDialog.Builder(this, state.light
+                ? android.R.style.Theme_Material_Light_Dialog_Alert : android.R.style.Theme_Material_Dialog_Alert)
                 .setTitle("Apps en la pantalla (máximo " + Ui.MAX_APPS + ")")
                 .setMultiChoiceItems(names, checked, new DialogInterface.OnMultiChoiceClickListener() {
                     @Override public void onClick(DialogInterface d, int which, boolean on) {
@@ -312,7 +318,7 @@ public class MainActivity extends Activity {
 
         @Override protected void onDraw(Canvas c) {
             canvas = c;
-            c.drawColor(Ui.BG);
+            c.drawColor(Ui.theme(state.light));
             float s = Math.min(getWidth() / (float) Ui.WIDTH, getHeight() / (float) Ui.HEIGHT);
             c.save();
             c.scale(s, s);
@@ -323,7 +329,7 @@ public class MainActivity extends Activity {
         @Override public boolean onKeyDown(int code, KeyEvent e) {
             int row = state.row, col = state.col;
             if (code == KeyEvent.KEYCODE_DPAD_UP) row = Math.max(0, row - 1);
-            else if (code == KeyEvent.KEYCODE_DPAD_DOWN) row = Math.min(1, row + 1);
+            else if (code == KeyEvent.KEYCODE_DPAD_DOWN) row = Math.min(2, row + 1);
             else if (code == KeyEvent.KEYCODE_DPAD_LEFT) col--;
             else if (code == KeyEvent.KEYCODE_DPAD_RIGHT) col++;
             else if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER) {

@@ -9,6 +9,7 @@ import javax.imageio.ImageIO;
 /** Dibuja la misma Ui en el PC, con datos de ejemplo e iniciales en lugar de los iconos reales. */
 public class Preview implements G {
     final Graphics2D g;
+    boolean light;
     final Font[] fonts = new Font[3];
     final Map<String, String> initials = new HashMap<String, String>();
 
@@ -38,7 +39,7 @@ public class Preview implements G {
     }
     public void icon(String pkg, float x, float y, float size) {
         String s = initials.get(pkg);
-        text(s, x + size / 2 - measure(s, 30, DOT) / 2, y + size / 2 + 11, 30, DOT, 0xFFF4F4F4);
+        text(s, x + size / 2 - measure(s, 30, DOT) / 2, y + size / 2 + 11, 30, DOT, light ? 0xFF141416 : 0xFFF4F4F4);
     }
 
     public static void main(String[] args) throws Exception {
@@ -58,5 +59,8 @@ public class Preview implements G {
         for (String[] a : apps) { p.initials.put(a[0], a[0]); s.apps.add(a[0]); s.labels.add(a[1]); }
         Ui.draw(p, s);
         ImageIO.write(img, "png", new File("preview/vista-previa.png"));
+        s.light = p.light = true;
+        Ui.draw(p, s);
+        ImageIO.write(img, "png", new File("preview/vista-previa-claro.png"));
     }
 }
