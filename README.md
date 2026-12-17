@@ -18,11 +18,12 @@ de Ansub Khan (licencia MIT, ver `LICENSE`). La pantalla de inicio es nueva. Fue
    [¿Atascado?](#ayuda) Antes, lee las [notas y advertencias](#notas-y-advertencias).
 2. Abre [Claude Code](https://claude.com/claude-code) en tu portátil. El portátil y el TV deben estar en
    la misma red Wi-Fi.
-3. Pega esto.
+3. Pega esto, cambiando solo `<IP_DEL_TV>` por la IP de tu TV (Ajustes → Red e Internet → tu red →
+   Dirección IP).
 
 ```text
 Ayúdame a limpiar mi Android TV, hacerlo más rápido y ponerle la pantalla de inicio Dot OS.
-Mi TV es un <marca y modelo>.
+La IP de mi TV es <IP_DEL_TV>. Averigua tú la marca, el modelo y la versión de Android.
 
 1. Antes de cambiar nada, dime en palabras sencillas: esto apaga apps del sistema y eso tiene
    riesgo. Algunos TV se quedaron en el logo o reiniciando, y eres una IA, así que puedes
@@ -40,7 +41,8 @@ Mi TV es un <marca y modelo>.
    Chromecast, tampoco apagues la pantalla de inicio de Google TV
    (com.google.android.apps.tv.launcherx). Si tienes dudas, déjalo encendido.
 6. Instala la pantalla de inicio: descarga https://github.com/DavidRedz10/dot-tv-launcher y
-   ejecuta su install.sh con mi TV y estas apps: <tus apps>. Usa el APK de dist/, sin compilar.
+   ejecuta su install.sh con mi TV. Muéstrame las apps instaladas, pregúntame cuáles quiero en
+   la pantalla (máximo 8) y pásaselas. Usa el APK de dist/, sin compilar.
    Si el script quiere apagar la pantalla de inicio del TV, pregúntame; solo si acepto, repite
    con YES=1. No uses GOOGLE_TV=1. Si es Google TV, guíame para activar "Home button" en
    Accesibilidad.
