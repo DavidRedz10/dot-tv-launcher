@@ -26,7 +26,7 @@ public final class Ui {
 
     /** Datos que cambian. */
     public static final class State {
-        public String name = "", greeting = "Buenas noches,", time = "20:45", date = "JUEVES 17 DE DICIEMBRE", weather = "--°C",
+        public String name = "", greeting = "Buenas noches,", time = "8:45", ampm = "PM", date = "JUEVES 17 DE DICIEMBRE", weather = "--°C",
                 network = "Sin red";
         public List<String> apps = new ArrayList<String>(), labels = new ArrayList<String>();
         /** fila 0: botones de arriba; 1: entradas HDMI; 2: apps y "+"; 3: reproductor. */
@@ -90,6 +90,16 @@ public final class Ui {
         return x;
     }
 
+    /** Hora en formato de 12 horas, sin cero delante: "2:41". */
+    public static String clock12(Calendar c) {
+        int hour = c.get(Calendar.HOUR), minute = c.get(Calendar.MINUTE);
+        return (hour == 0 ? 12 : hour) + (minute < 10 ? ":0" : ":") + minute;
+    }
+
+    public static String ampm(Calendar c) {
+        return c.get(Calendar.AM_PM) == Calendar.AM ? "AM" : "PM";
+    }
+
     /** "JUEVES 17 DE DICIEMBRE", sin tildes para la fuente de puntos. */
     public static String date(Calendar c) {
         String[] days = {"DOMINGO", "LUNES", "MARTES", "MIERCOLES", "JUEVES", "VIERNES", "SABADO"};
@@ -113,6 +123,7 @@ public final class Ui {
     private static void clock(G g, State s) {
         g.text(s.date, 68, 124, 22, G.DOT_BOLD, GREY);
         g.text(s.time, 62, 268, 176, G.DOT, FG);
+        g.text(s.ampm, 62 + g.measure(s.time, 176, G.DOT) + 16, 268, 40, G.DOT_BOLD, GREY);
         // Sin nombre, el saludo va solo y sin la coma.
         String hello = s.name.length() == 0 ? s.greeting.replace(",", "") : s.greeting + " " + s.name;
         g.text(hello, 70, 318, 21, G.SANS, GREY);

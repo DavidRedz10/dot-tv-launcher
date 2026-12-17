@@ -170,7 +170,8 @@ public class MainActivity extends Activity {
         Calendar c = Calendar.getInstance();
         int hour = c.get(Calendar.HOUR_OF_DAY);
         state.greeting = hour >= 5 && hour < 12 ? "Buenos días," : hour >= 12 && hour < 19 ? "Buenas tardes," : "Buenas noches,";
-        state.time = String.format(Locale.US, "%02d:%02d", hour, c.get(Calendar.MINUTE));
+        state.time = Ui.clock12(c);
+        state.ampm = Ui.ampm(c);
         state.date = Ui.date(c);
         state.name = prefs().getString("name", "");
         theme();
@@ -224,8 +225,8 @@ public class MainActivity extends Activity {
                     sleepAlarm(0));
             Calendar at = Calendar.getInstance();
             at.add(Calendar.MINUTE, minutes);
-            prefs().edit().putInt("sleep_min", minutes).putString("sleep_at", String.format(Locale.US, "%02d:%02d",
-                    at.get(Calendar.HOUR_OF_DAY), at.get(Calendar.MINUTE))).apply();
+            prefs().edit().putInt("sleep_min", minutes).putString("sleep_at",
+                    Ui.clock12(at) + " " + Ui.ampm(at)).apply();
         }
         timer();
     }

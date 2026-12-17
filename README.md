@@ -1,6 +1,6 @@
-# Dot OS: launcher estilo Nothing para Android TV
+# Everything OS: launcher estilo Nothing para Android TV
 
-![Vista previa de la pantalla de inicio de Dot OS](preview/vista-previa.png)
+![Vista previa de la pantalla de inicio de Everything OS](preview/vista-previa.png)
 
 ![Vista previa en modo claro](preview/vista-previa-claro.png)
 
@@ -22,7 +22,7 @@ de Ansub Khan (licencia MIT, ver `LICENSE`). La pantalla de inicio es nueva. Fue
    Dirección IP).
 
 ```text
-Ayúdame a limpiar mi Android TV, hacerlo más rápido y ponerle la pantalla de inicio Dot OS.
+Ayúdame a limpiar mi Android TV, hacerlo más rápido y ponerle la pantalla de inicio Everything OS.
 La IP de mi TV es <IP_DEL_TV>. Averigua tú la marca, el modelo y la versión de Android.
 
 1. Antes de cambiar nada, dime en palabras sencillas: esto apaga apps del sistema y eso tiene
@@ -47,7 +47,7 @@ La IP de mi TV es <IP_DEL_TV>. Averigua tú la marca, el modelo y la versión de
    Si el script quiere apagar la pantalla de inicio del TV, pregúntame; solo si acepto, repite
    con YES=1. No uses GOOGLE_TV=1. Si es Google TV, guíame para activar "Home button" en
    Accesibilidad.
-7. Apaga las animaciones. install.sh pone el reloj de Dot OS como protector de pantalla:
+7. Apaga las animaciones. install.sh pone el reloj de Everything OS como protector de pantalla:
    haz que aparezca a los 5 minutos y déjalo activo. Revisa el modelo y pregúntame si es OLED.
 8. Espera 30 segundos tras el último cambio, reinicia el TV una vez y comprueba que arranca
    bien antes de decir que terminaste. Muéstrame la memoria libre antes y después.
@@ -79,7 +79,7 @@ La IP de mi TV es <IP_DEL_TV>. Averigua tú la marca, el modelo y la versión de
 3. Desde esta carpeta (en Windows, con Git Bash): `sh install.sh <IP_DEL_TV>`
 4. Para volver atrás: `sh undo.sh <IP_DEL_TV>`
 
-En **Google TV** el script deja el inicio original activo. Para que el botón Home abra Dot OS, activa
+En **Google TV** el script deja el inicio original activo. Para que el botón Home abra Everything OS, activa
 "Home button" en Ajustes > Accesibilidad. Mantener Atrás abre el inicio de Google TV.
 
 ## Personalizar
@@ -101,7 +101,7 @@ prefieres tus propios dibujos, crea una carpeta `icons/` junto a `install.sh` co
 carpeta no se sube al repo.
 
 Abajo a la derecha, el mini reproductor muestra lo que suena en la app de Spotify del TV, con anterior,
-pausa y siguiente. Para verlo, install.sh le da a Dot OS **acceso a notificaciones**, que es lo que Android
+pausa y siguiente. Para verlo, install.sh le da a Everything OS **acceso a notificaciones**, que es lo que Android
 exige. La app no lee ni guarda notificaciones (`Media.java` está vacío). Si la música suena en el celular sin
 transmitirse al TV, no aparece.
 

@@ -9,7 +9,6 @@ import android.service.dreams.DreamService;
 import android.view.View;
 
 import java.util.Calendar;
-import java.util.Locale;
 
 /** Reloj en reposo. Se redibuja una vez por minuto y cambia de sitio para no marcar la pantalla. */
 public class Dream extends DreamService {
@@ -56,9 +55,9 @@ public class Dream extends DreamService {
             c.drawColor(0xFF000000);
             paint.setTextAlign(Paint.Align.CENTER);
             paint.setTypeface(big);
-            paint.setTextSize(h * 0.26f);
+            paint.setTextSize(h * 0.22f);
             paint.setColor(0xFFB4B4B4);
-            c.drawText(String.format(Locale.US, "%02d:%02d", now.get(Calendar.HOUR_OF_DAY), minute),
+            c.drawText(Ui.clock12(now) + " " + Ui.ampm(now),
                     w / 2 + dx, h / 2 + dy, paint);
             paint.setTypeface(small);
             paint.setTextSize(h * 0.035f);

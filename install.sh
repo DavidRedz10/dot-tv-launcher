@@ -328,7 +328,7 @@ SAVER=/data/local/tmp/dotos-screensaver.txt
 if sh_tv "[ -e $SAVER ] || settings get secure screensaver_components > $SAVER" \
     && sh_tv settings put secure screensaver_components com.davidredz.dotos/.Dream >/dev/null 2>&1; then
   sh_tv settings put secure screensaver_enabled 1 >/dev/null 2>&1 || true
-  echo "Protector de pantalla: Reloj Dot OS."
+  echo "Protector de pantalla: Reloj Everything OS."
 else
   echo "No se pudo cambiar el protector de pantalla."
 fi

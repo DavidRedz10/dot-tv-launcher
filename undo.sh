@@ -68,6 +68,6 @@ adb -s "$TV" shell am start -n com.davidredz.dotos/.MainActivity --es admin off 
 sleep 2
 # In the same argument as rm, like the read above: Git Bash on Windows turns an argument that starts with / into a Windows path.
 adb -s "$TV" shell "rm -f $LIST"
-adb -s "$TV" uninstall com.davidredz.dotos >/dev/null 2>&1 || echo "No se pudo desinstalar Dot OS: quita su permiso de administrador en Ajustes y desinstálala a mano." >&2
+adb -s "$TV" uninstall com.davidredz.dotos >/dev/null 2>&1 || echo "No se pudo desinstalar Everything OS: quita su permiso de administrador en Ajustes y desinstálala a mano." >&2
 adb -s "$TV" shell input keyevent KEYCODE_HOME
 echo "Removed. Your TV is back to its own home screen."

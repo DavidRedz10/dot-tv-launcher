@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.davidredz.dotos" android:versionCode="20" android:versionName="2.0">
+    package="com.davidredz.dotos" android:versionCode="21" android:versionName="2.1">
     <uses-sdk android:minSdkVersion="22" android:targetSdkVersion="28" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
-    <application android:label="Dot OS" android:allowBackup="false" android:banner="@drawable/banner"
+    <application android:label="Everything OS" android:allowBackup="false" android:banner="@drawable/banner"
         android:icon="@drawable/banner" android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen">
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask"
             android:stateNotNeeded="true" android:excludeFromRecents="true" android:screenOrientation="landscape"
@@ -29,20 +29,20 @@
             </intent-filter>
             <meta-data android:name="android.accessibilityservice" android:resource="@xml/home_button" />
         </service>
-        <service android:name=".Media" android:label="Reproductor Dot OS" android:exported="true"
+        <service android:name=".Media" android:label="Reproductor Everything OS" android:exported="true"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
-        <service android:name=".Dream" android:label="Reloj Dot OS" android:exported="true"
+        <service android:name=".Dream" android:label="Reloj Everything OS" android:exported="true"
             android:permission="android.permission.BIND_DREAM_SERVICE">
             <intent-filter>
                 <action android:name="android.service.dreams.DreamService" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </service>
-        <receiver android:name=".SleepAdmin" android:label="Temporizador Dot OS" android:exported="true"
+        <receiver android:name=".SleepAdmin" android:label="Temporizador Everything OS" android:exported="true"
             android:permission="android.permission.BIND_DEVICE_ADMIN">
             <meta-data android:name="android.app.device_admin" android:resource="@xml/sleep_admin" />
             <intent-filter>
