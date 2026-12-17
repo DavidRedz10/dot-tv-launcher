@@ -1,6 +1,7 @@
 package com.davidredz.dotos;
 
 import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.List;
 
 /** Todo el diseño, sobre un lienzo de 1344x756. Aquí se cambia la apariencia. */
@@ -30,8 +31,14 @@ public final class Ui {
                 storage = "--", storageNote = "", ram = "--";
         public float screenRatio, storageRatio;
         public List<String> apps = new ArrayList<String>(), labels = new ArrayList<String>();
-        /** fila 0: botón de tema; 1: entradas HDMI; 2: apps y "+"; 3: tarjetas. */
+        /** fila 0: botones de arriba; 1: entradas HDMI; 2: apps y "+"; 3: tarjetas. */
         public int row = 1, col = 0;
+        /** "Auto", "Claro" u "Oscuro". */
+        public String themeMode = "Auto";
+        /** Texto del botón de apagado; null si el TV no lo permite. */
+        public String timer;
+        /** Se está cambiando de sitio la app enfocada. */
+        public boolean moving;
         /** Nombres de las entradas del TV; vacía en un Chromecast u otra caja. */
         public List<String> inputs = new ArrayList<String>();
         public boolean light;
@@ -40,7 +47,7 @@ public final class Ui {
     }
 
     public static int columns(State s, int row) {
-        return row == 0 ? 1 : row == 1 ? s.apps.size() + 1 : row == 2 ? s.inputs.size() : 3;
+        return row == 0 ? (s.timer == null ? 2 : 3) : row == 1 ? s.apps.size() + 1 : row == 2 ? s.inputs.size() : 3;
     }
 
     public static void draw(G g, State s) {
@@ -62,17 +69,33 @@ public final class Ui {
         // Con Wi-Fi se dibujan las barras; con cable o sin red, el texto.
         boolean wifi = s.wifiBars > 0;
         String status = s.weather + "   ·   " + (wifi ? "" : s.network);
-        float right = WIDTH - 182 - (wifi ? 25 : 0);
+        // Botones, de derecha a izquierda: ajustes, tema y apagado (si el TV lo permite).
+        int first = s.timer == null ? 1 : 0;
+        float x = pill(g, "Ajustes", WIDTH - 68, s.row == 0 && s.col == 2 - first);
+        x = pill(g, "Tema: " + s.themeMode, x - 10, s.row == 0 && s.col == 1 - first);
+        if (s.timer != null) x = pill(g, s.timer, x - 10, s.row == 0 && s.col == 0);
+        float right = x - 20 - (wifi ? 25 : 0);
         g.text(status, right - g.measure(status, 16, G.SANS), 69, 16, G.SANS, GREY);
         if (wifi)
             for (int i = 0; i < 4; i++)
-                g.rect(WIDTH - 206 + i * 7, 69 - (5 + i * 4), 4, 5 + i * 4, 1, i < s.wifiBars ? FG : DIM);
-        // Botón de tema: dice a qué modo se cambia.
-        String mode = s.light ? "Oscuro" : "Claro";
-        g.rect(WIDTH - 162, 46, 94, 34, 17, CARD);
-        g.circle(WIDTH - 143, 63, 5, FG);
-        g.text(mode, WIDTH - 130, 69, 15, G.SANS, FG);
-        if (s.row == 0) g.stroke(WIDTH - 162, 46, 94, 34, 17, FG, 2, false);
+                g.rect(x - 44 + i * 7, 69 - (5 + i * 4), 4, 5 + i * 4, 1, i < s.wifiBars ? FG : DIM);
+    }
+
+    /** Botón que termina en "right"; devuelve dónde empieza. */
+    private static float pill(G g, String label, float right, boolean focus) {
+        float w = g.measure(label, 15, G.SANS) + 32, x = right - w;
+        g.rect(x, 46, w, 34, 17, focus ? FG : CARD);
+        g.text(label, x + 16, 69, 15, G.SANS, focus ? BG : FG);
+        return x;
+    }
+
+    /** "JUEVES 17 DE DICIEMBRE", sin tildes para la fuente de puntos. */
+    public static String date(Calendar c) {
+        String[] days = {"DOMINGO", "LUNES", "MARTES", "MIERCOLES", "JUEVES", "VIERNES", "SABADO"};
+        String[] months = {"ENERO", "FEBRERO", "MARZO", "ABRIL", "MAYO", "JUNIO", "JULIO", "AGOSTO",
+                "SEPTIEMBRE", "OCTUBRE", "NOVIEMBRE", "DICIEMBRE"};
+        return days[c.get(Calendar.DAY_OF_WEEK) - 1] + " " + c.get(Calendar.DAY_OF_MONTH)
+                + " DE " + months[c.get(Calendar.MONTH)];
     }
 
     /** Figura de puntos, solo decorativa. */
@@ -143,7 +166,7 @@ public final class Ui {
                 }
             }
             if (f) {
-                String label = add ? "Elegir apps" : s.labels.get(i);
+                String label = add ? "Elegir apps" : s.moving ? "‹ Mover ›" : s.labels.get(i);
                 g.text(label, x + size / 2 - g.measure(label, 14, G.SANS) / 2, y + size + 23, 14, G.SANS, FG);
             }
         }

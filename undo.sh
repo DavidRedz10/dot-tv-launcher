@@ -59,8 +59,15 @@ if [ -n "$failed" ]; then
   echo "Kept this home screen so your TV still has one. Run undo.sh again, or turn the app on with: adb shell pm enable <package>" >&2
   exit 1
 fi
+# Devuelve el protector de pantalla anterior.
+SAVER=/data/local/tmp/dotos-screensaver.txt
+adb -s "$TV" shell "if [ -e $SAVER ]; then old=\$(cat $SAVER); if [ \"\$old\" = null ]; then settings delete secure screensaver_components; else settings put secure screensaver_components \"\$old\"; fi; rm -f $SAVER; fi" >/dev/null 2>&1 \
+  || echo "No se pudo restaurar el protector de pantalla." >&2
+# Sin quitar el permiso del temporizador, Android no deja desinstalar.
+adb -s "$TV" shell am start -n com.davidredz.dotos/.MainActivity --es admin off >/dev/null 2>&1 || true
+sleep 2
 # In the same argument as rm, like the read above: Git Bash on Windows turns an argument that starts with / into a Windows path.
 adb -s "$TV" shell "rm -f $LIST"
-adb -s "$TV" uninstall com.davidredz.dotos >/dev/null 2>&1 || true
+adb -s "$TV" uninstall com.davidredz.dotos >/dev/null 2>&1 || echo "No se pudo desinstalar Dot OS: quita su permiso de administrador en Ajustes y desinstálala a mano." >&2
 adb -s "$TV" shell input keyevent KEYCODE_HOME
 echo "Removed. Your TV is back to its own home screen."

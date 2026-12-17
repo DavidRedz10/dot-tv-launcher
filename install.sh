@@ -43,6 +43,7 @@ echo "Installing… If your TV shows a Google Play Protect message, follow it on
 if ! out=$(adb -s "$TV" install -r "$APK" 2>&1); then
   case "$out" in
     *UPDATE_INCOMPATIBLE*) echo "Replacing an older copy signed with a different key…"
+                           adb -s "$TV" shell am start -n com.davidredz.dotos/.MainActivity --es admin off >/dev/null 2>&1 || true; sleep 2
                            adb -s "$TV" uninstall com.davidredz.dotos >/dev/null; adb -s "$TV" install "$APK" ;;
     *) echo "$out" >&2; exit 1 ;;
   esac
@@ -291,6 +292,21 @@ fi
 
 # Permiso para la tarjeta de tiempo en pantalla.
 sh_tv appops set com.davidredz.dotos GET_USAGE_STATS allow >/dev/null 2>&1 || true
+
+# Reloj en reposo como protector de pantalla. Se guarda el anterior para undo.sh.
+SAVER=/data/local/tmp/dotos-screensaver.txt
+if sh_tv "[ -e $SAVER ] || settings get secure screensaver_components > $SAVER" \
+    && sh_tv settings put secure screensaver_components com.davidredz.dotos/.Dream >/dev/null 2>&1; then
+  sh_tv settings put secure screensaver_enabled 1 >/dev/null 2>&1 || true
+  echo "Protector de pantalla: Reloj Dot OS."
+else
+  echo "No se pudo cambiar el protector de pantalla."
+fi
+# Temporizador de apagado. Muchos TV no lo permiten; en ese caso el botón no aparece.
+case "$(sh_tv dpm set-active-admin com.davidredz.dotos/.SleepAdmin 2>&1 || true)" in
+  *Success*|*already*) echo "Temporizador de apagado activado." ;;
+  *) echo "Este TV no permitió activar el temporizador de apagado." ;;
+esac
 
 adb -s "$TV" shell input keyevent KEYCODE_HOME
 if [ -n "$home_ok" ]; then

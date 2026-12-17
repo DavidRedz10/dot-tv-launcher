@@ -44,8 +44,8 @@ Mi TV es un <marca y modelo>.
    Si el script quiere apagar la pantalla de inicio del TV, pregúntame; solo si acepto, repite
    con YES=1. No uses GOOGLE_TV=1. Si es Google TV, guíame para activar "Home button" en
    Accesibilidad.
-7. Apaga las animaciones y haz que el TV se suspenda a los 5 minutos. Revisa el modelo y
-   pregúntame si es OLED. Deja el protector de pantalla activo salvo que te diga que no es OLED.
+7. Apaga las animaciones. install.sh pone el reloj de Dot OS como protector de pantalla:
+   haz que aparezca a los 5 minutos y déjalo activo. Revisa el modelo y pregúntame si es OLED.
 8. Espera 30 segundos tras el último cambio, reinicia el TV una vez y comprueba que arranca
    bien antes de decir que terminaste. Muéstrame la memoria libre antes y después.
 9. Cuando todo esté revisado, recuérdame apagar la depuración USB, de red e inalámbrica (o las
@@ -84,8 +84,12 @@ En **Google TV** el script deja el inicio original activo. Para que el botón Ho
     adb shell am start -n com.davidredz.dotos/.MainActivity --es name David \
       --es city_lat 4.711 --es city_lon -74.072
 
-Las apps se eligen con el botón **+**. El modo claro u oscuro se cambia con el botón de arriba a la derecha
-(flecha arriba y OK), o con `--es theme claro`. El diseño está en `src/com/davidredz/dotos/Ui.java`.
+Las apps se eligen con el botón **+** y se ordenan manteniendo OK sobre una (flechas para moverla, OK para
+soltarla). Arriba a la derecha están **Tema** (automático, claro u oscuro; el automático es claro de 6:00 a
+18:00), **Ajustes** y **Apagar** (30 o 60 minutos). También sirve `--es theme claro`.
+
+El temporizador usa el permiso de administrador del dispositivo, solo para apagar la pantalla. Muchos TV no lo
+permiten y entonces el botón no aparece. Para desinstalar usa `undo.sh`, que quita ese permiso primero. El diseño está en `src/com/davidredz/dotos/Ui.java`.
 
 ## Compilar y previsualizar
 

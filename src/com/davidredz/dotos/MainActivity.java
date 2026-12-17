@@ -2,6 +2,10 @@ package com.davidredz.dotos;
 
 import android.app.Activity;
 import android.app.ActivityManager;
+import android.app.AlarmManager;
+import android.app.PendingIntent;
+import android.app.admin.DevicePolicyManager;
+import android.content.ComponentName;
 import android.app.AlertDialog;
 import android.app.AppOpsManager;
 import android.app.usage.UsageEvents;
@@ -28,6 +32,7 @@ import android.os.Environment;
 import android.os.Handler;
 import android.os.Process;
 import android.os.StatFs;
+import android.os.SystemClock;
 import android.provider.Settings;
 import android.view.KeyEvent;
 import android.view.View;
@@ -74,6 +79,10 @@ public class MainActivity extends Activity {
     /** am start ... --es name David --es city_lat 4.711 --es city_lon -74.072 */
     private void saveConfig(Intent i) {
         if (i == null) return;
+        if ("off".equals(i.getStringExtra("admin")))
+            try {
+                policy().removeActiveAdmin(new ComponentName(this, SleepAdmin.class));
+            } catch (Exception ignored) {}
         SharedPreferences.Editor e = prefs().edit();
         for (String k : new String[] {"name", "city_lat", "city_lon", "apps", "theme"}) {
             String v = i.getStringExtra(k);
@@ -98,6 +107,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onPause() {
         super.onPause();
+        drop();
         handler.removeCallbacks(tick);
         unregisterReceiver(signal);
     }
@@ -152,13 +162,10 @@ public class MainActivity extends Activity {
         int hour = c.get(Calendar.HOUR_OF_DAY);
         state.greeting = hour >= 5 && hour < 12 ? "Buenos días," : hour >= 12 && hour < 19 ? "Buenas tardes," : "Buenas noches,";
         state.time = String.format(Locale.US, "%02d:%02d", hour, c.get(Calendar.MINUTE));
-        String[] days = {"DOMINGO", "LUNES", "MARTES", "MIERCOLES", "JUEVES", "VIERNES", "SABADO"};
-        String[] months = {"ENERO", "FEBRERO", "MARZO", "ABRIL", "MAYO", "JUNIO", "JULIO", "AGOSTO",
-                "SEPTIEMBRE", "OCTUBRE", "NOVIEMBRE", "DICIEMBRE"};
-        state.date = days[c.get(Calendar.DAY_OF_WEEK) - 1] + " " + c.get(Calendar.DAY_OF_MONTH)
-                + " DE " + months[c.get(Calendar.MONTH)];
+        state.date = Ui.date(c);
         state.name = prefs().getString("name", "David");
-        state.light = "claro".equals(prefs().getString("theme", "oscuro"));
+        theme();
+        timer();
 
         NetworkInfo n = ((ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE)).getActiveNetworkInfo();
         state.network = n == null || !n.isConnected() ? "Sin red"
@@ -178,6 +185,58 @@ public class MainActivity extends Activity {
         loadInputs();
         screenTime();
         network();
+        screen.invalidate();
+    }
+
+    /** Automático: claro de 6:00 a 18:00. */
+    private void theme() {
+        String t = prefs().getString("theme", "auto");
+        int hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
+        state.light = "claro".equals(t) || "auto".equals(t) && hour >= 6 && hour < 18;
+        state.themeMode = "claro".equals(t) ? "Claro" : "oscuro".equals(t) ? "Oscuro" : "Auto";
+    }
+
+    private PendingIntent sleepAlarm(int flags) {
+        return PendingIntent.getBroadcast(this, 0, new Intent(this, SleepAdmin.class).setAction(SleepAdmin.SLEEP),
+                PendingIntent.FLAG_ONE_SHOT | flags);
+    }
+
+    private DevicePolicyManager policy() {
+        return (DevicePolicyManager) getSystemService(DEVICE_POLICY_SERVICE);
+    }
+
+    private void timer() {
+        DevicePolicyManager dpm = policy();
+        state.timer = dpm == null || !dpm.isAdminActive(new ComponentName(this, SleepAdmin.class)) ? null
+                : sleepAlarm(PendingIntent.FLAG_NO_CREATE) == null ? "Apagar"
+                : "Apaga " + prefs().getString("sleep_at", "");
+    }
+
+    /** Cada pulsación: 30 min, 60 min, sin temporizador. */
+    private void nextTimer() {
+        AlarmManager alarms = (AlarmManager) getSystemService(ALARM_SERVICE);
+        PendingIntent old = sleepAlarm(PendingIntent.FLAG_NO_CREATE);
+        int minutes = old == null ? 30 : prefs().getInt("sleep_min", 0) == 30 ? 60 : 0;
+        if (old != null) {
+            alarms.cancel(old);
+            old.cancel();
+        }
+        if (minutes > 0) {
+            alarms.setExact(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + minutes * 60000L,
+                    sleepAlarm(0));
+            Calendar at = Calendar.getInstance();
+            at.add(Calendar.MINUTE, minutes);
+            prefs().edit().putInt("sleep_min", minutes).putString("sleep_at", String.format(Locale.US, "%02d:%02d",
+                    at.get(Calendar.HOUR_OF_DAY), at.get(Calendar.MINUTE))).apply();
+        }
+        timer();
+    }
+
+    /** Suelta la app que se estaba moviendo y guarda el orden. */
+    private void drop() {
+        if (!state.moving) return;
+        state.moving = false;
+        prefs().edit().putString("apps", android.text.TextUtils.join(",", state.apps)).apply();
         screen.invalidate();
     }
 
@@ -322,9 +381,16 @@ public class MainActivity extends Activity {
     }
 
     private void press() {
-        if (state.row == 0) {
-            state.light = !state.light;
-            prefs().edit().putString("theme", state.light ? "claro" : "oscuro").apply();
+        if (state.moving) {
+            drop();
+        } else if (state.row == 0) {
+            int button = state.col + (state.timer == null ? 1 : 0);
+            if (button == 0) nextTimer();
+            else if (button == 1) {
+                String t = prefs().getString("theme", "auto");
+                prefs().edit().putString("theme", "auto".equals(t) ? "claro" : "claro".equals(t) ? "oscuro" : "auto").apply();
+                theme();
+            } else start(new Intent(Settings.ACTION_SETTINGS));
             screen.invalidate();
         } else if (state.row == 2) {
             if (state.col < inputIds.size()) openInput(inputIds.get(state.col));
@@ -370,6 +436,10 @@ public class MainActivity extends Activity {
 
     @Override public boolean onKeyUp(int code, KeyEvent ev) {
         if (code == KeyEvent.KEYCODE_BACK) {
+            if (state.moving) {
+                drop();
+                return true;
+            }
             // Mantener Atrás abre el inicio original de Google TV.
             backHeld = ev.getEventTime() - ev.getDownTime() >= 500 && HomeButton.openGoogleTv(this);
             return true;
@@ -402,6 +472,18 @@ public class MainActivity extends Activity {
         }
 
         @Override public boolean onKeyDown(int code, KeyEvent e) {
+            if (state.moving) {
+                int step = code == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : code == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : 0;
+                int to = state.col + step;
+                if (step != 0 && to >= 0 && to < state.apps.size()) {
+                    Collections.swap(state.apps, state.col, to);
+                    Collections.swap(state.labels, state.col, to);
+                    state.col = to;
+                    invalidate();
+                }
+                if (step != 0) return true;
+                if (code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN) drop();
+            }
             int row = state.row, col = state.col;
             if (code == KeyEvent.KEYCODE_DPAD_UP) row = row == 3 ? 1 : Math.max(0, row - 1);
             else if (code == KeyEvent.KEYCODE_DPAD_DOWN) row = row == 0 ? 1 : row == 1 ? (state.inputs.isEmpty() ? 3 : 2) : row;
@@ -414,6 +496,13 @@ public class MainActivity extends Activity {
             }
             else if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER) {
                 if (e.getRepeatCount() == 0) okDown = true;
+                else if (okDown && !state.moving && row == 1 && col < state.apps.size()
+                        && e.getEventTime() - e.getDownTime() >= 500) {
+                    // Mantener OK sobre una app: empieza a moverla.
+                    state.moving = true;
+                    okDown = false;
+                    invalidate();
+                }
                 return true;
             } else return super.onKeyDown(code, e);
             state.row = row;
