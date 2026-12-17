@@ -425,17 +425,25 @@ public class MainActivity extends Activity {
         screen.invalidate();
     }
 
-    /** La carátula en gris y al tamaño con que se ve, para no guardar la original. */
+    /** La carátula en gris, redondeada y al tamaño con que se ve, para no guardar la original. */
     private Bitmap thumbnail(Bitmap art) {
         DisplayMetrics m = getResources().getDisplayMetrics();
         int side = Math.max(1, Math.round(72 * Math.min(m.widthPixels / (float) Ui.WIDTH,
                 m.heightPixels / (float) Ui.HEIGHT)));
         Bitmap out = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888);
-        Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
         ColorMatrix grey = new ColorMatrix();
         grey.setSaturation(0);
         paint.setColorFilter(new ColorMatrixColorFilter(grey));
-        new Canvas(out).drawBitmap(art, null, new Rect(0, 0, side, side), paint);
+        // Con la carátula como "tinta" de un rectángulo redondeado, los bordes quedan suaves.
+        BitmapShader ink = new BitmapShader(art, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+        Matrix fit = new Matrix();
+        fit.setScale(side / (float) art.getWidth(), side / (float) art.getHeight());
+        ink.setLocalMatrix(fit);
+        paint.setShader(ink);
+        // El mismo radio del recuadro donde va: 14 de 72.
+        float radius = side * 14f / 72;
+        new Canvas(out).drawRoundRect(new RectF(0, 0, side, side), radius, radius, paint);
         return out;
     }
 
