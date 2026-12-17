@@ -16,6 +16,10 @@ import android.graphics.*;
 import android.graphics.drawable.Drawable;
 import android.net.ConnectivityManager;
 import android.net.NetworkInfo;
+import android.net.wifi.WifiInfo;
+import android.net.wifi.WifiManager;
+import android.content.BroadcastReceiver;
+import android.content.IntentFilter;
 import android.os.Bundle;
 import android.os.Environment;
 import android.os.Handler;
@@ -83,6 +87,7 @@ public class MainActivity extends Activity {
         super.onResume();
         loadApps();
         handler.post(tick);
+        registerReceiver(signal, new IntentFilter(WifiManager.RSSI_CHANGED_ACTION));
         HomeButton.onHomeResumed(this);
         HomeButton.onHomeOk(this);
     }
@@ -90,6 +95,7 @@ public class MainActivity extends Activity {
     @Override protected void onPause() {
         super.onPause();
         handler.removeCallbacks(tick);
+        unregisterReceiver(signal);
     }
 
     private Intent launchIntent(String pkg) {
@@ -159,10 +165,27 @@ public class MainActivity extends Activity {
         ((ActivityManager) getSystemService(ACTIVITY_SERVICE)).getMemoryInfo(m);
         state.ram = String.format(Locale.US, "%.1f GB", m.availMem / 1e9);
 
+        wifi();
         screenTime();
         network();
         screen.invalidate();
     }
+
+    /** Señal Wi-Fi en barras, de 1 a 4. */
+    private void wifi() {
+        state.wifiBars = 0;
+        if (!"Wi-Fi".equals(state.network)) return;
+        WifiInfo info = ((WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE)).getConnectionInfo();
+        if (info != null) state.wifiBars = 1 + WifiManager.calculateSignalLevel(info.getRssi(), 4);
+    }
+
+    /** Actualiza las barras apenas cambia la señal. */
+    private final BroadcastReceiver signal = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) {
+            wifi();
+            screen.invalidate();
+        }
+    };
 
     /** Suma el tiempo de las apps en primer plano desde medianoche, sin contar este launcher. */
     private void screenTime() {

@@ -51,7 +51,7 @@ public class Preview implements G {
         g.scale(1920.0 / Ui.WIDTH, 1080.0 / Ui.HEIGHT);
         Preview p = new Preview(g);
         Ui.State s = new Ui.State();
-        s.weather = "19°C"; s.network = "Wi-Fi"; s.ping = "Ping 12 ms"; s.ram = "0.8 GB";
+        s.weather = "19°C"; s.network = "Wi-Fi"; s.wifiBars = 3; s.ping = "Ping 12 ms"; s.ram = "0.8 GB";
         s.screenTime = "3h 45m"; s.screenNote = "Límite 4h"; s.screenRatio = 0.94f;
         s.storage = "3.2 GB"; s.storageNote = "de 8 GB en total"; s.storageRatio = 0.6f;
         String[][] apps = {{"YT", "YouTube"}, {"NF", "Netflix"}, {"PV", "Prime Video"}, {"SP", "Spotify"},

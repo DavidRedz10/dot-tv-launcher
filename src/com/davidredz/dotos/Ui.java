@@ -33,6 +33,8 @@ public final class Ui {
         /** fila 0: botón de tema; 1: apps y "+"; 2: tarjetas. */
         public int row = 1, col = 0;
         public boolean light;
+        /** Barras de señal Wi-Fi (1 a 4); 0 si no hay Wi-Fi. */
+        public int wifiBars;
     }
 
     public static int columns(State s, int row) {
@@ -54,8 +56,14 @@ public final class Ui {
     private static void header(G g, State s) {
         g.text("EVERYTHING OS", 68, 70, 19, G.DOT_BOLD, GREY);
         g.circle(68 + g.measure("EVERYTHING OS", 19, G.DOT_BOLD) + 7, 56, 3, RED);
-        String status = s.weather + "   ·   " + s.network;
-        g.text(status, WIDTH - 182 - g.measure(status, 16, G.SANS), 69, 16, G.SANS, GREY);
+        // Con Wi-Fi se dibujan las barras; con cable o sin red, el texto.
+        boolean wifi = s.wifiBars > 0;
+        String status = s.weather + "   ·   " + (wifi ? "" : s.network);
+        float right = WIDTH - 182 - (wifi ? 25 : 0);
+        g.text(status, right - g.measure(status, 16, G.SANS), 69, 16, G.SANS, GREY);
+        if (wifi)
+            for (int i = 0; i < 4; i++)
+                g.rect(WIDTH - 206 + i * 7, 69 - (5 + i * 4), 4, 5 + i * 4, 1, i < s.wifiBars ? FG : DIM);
         // Botón de tema: dice a qué modo se cambia.
         String mode = s.light ? "Oscuro" : "Claro";
         g.rect(WIDTH - 162, 46, 94, 34, 17, CARD);
