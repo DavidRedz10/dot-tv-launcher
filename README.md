@@ -11,18 +11,23 @@ de Ansub Khan (licencia MIT, ver `LICENSE`). La pantalla de inicio es nueva. Fue
 
 ## Instalar con Claude Code
 
-Abre Claude Code en la carpeta del proyecto, en un PC conectado a la misma red que el TV, y pega esto
-(cambia `<IP_DEL_TV>`):
+**1. En el TV**, activa el modo desarrollador: Ajustes > Información (o Preferencias del dispositivo >
+Información) y pulsa 7 veces sobre "Compilación". Luego, en Opciones para desarrolladores, activa la
+depuración USB, de red o inalámbrica (el nombre cambia según el TV).
+
+**2. En tu PC**, conectado a la misma red y sin VPN, abre Claude Code y pega esto:
 
 ```text
-Quiero instalar Dot OS en mi Android TV, con IP <IP_DEL_TV>. Sigue el README.
-1. Revisa si tengo adb. Si falta, dime cómo lo vas a instalar y hazlo cuando te confirme.
-2. Conéctate al TV y guíame en lo que tenga que aceptar en la pantalla.
-3. Dime qué modelo es, qué versión de Android tiene y si es Google TV.
-4. Si no existe out/tvhome.apk, compílalo con build.sh.
-5. Antes de ejecutar install.sh, explícame qué va a cambiar y cómo se revierte con undo.sh.
-6. Pregúntame antes de desactivar cualquier app. No desinstales nada ni uses GOOGLE_TV=1.
-7. Al terminar, recuérdame apagar la depuración del TV.
+Instala el launcher Dot OS en mi Android TV. Ya activé el modo desarrollador.
+Usa el repo https://github.com/DavidRedz10/dot-tv-launcher (clónalo y lee el README).
+Haz tú los pasos técnicos y explícame en palabras sencillas lo que deba hacer en el TV.
+1. Si me falta git, adb o una terminal sh, instálalos (pídeme confirmación antes).
+2. Pídeme la IP del TV, conéctate y dime modelo, versión de Android y si es Google TV.
+3. Antes de instalar, explícame qué va a cambiar y cómo se revierte.
+4. Ejecuta install.sh. Usa el APK de dist/, no hace falta compilar.
+5. Pregúntame antes de desactivar cualquier app. No desinstales nada ni uses GOOGLE_TV=1.
+6. Si es Google TV, guíame para activar "Home button" en Accesibilidad.
+7. Verifica que el botón Home abra Dot OS y recuérdame apagar la depuración.
 ```
 
 ## Instalar a mano

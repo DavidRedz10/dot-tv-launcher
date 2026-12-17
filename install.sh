@@ -7,7 +7,7 @@
 # On Google TV (Chromecast with Google TV and others) the TV's own home screen is left on.
 # GOOGLE_TV=1 turns it off anyway; only do that if you can reconnect over USB or port 5555.
 #
-# Usa out/tvhome.apk (compilado con build.sh).
+# Usa out/tvhome.apk si lo compilaste; si no, dist/tvhome.apk.
 set -e
 cd "$(dirname "$0")"
 
@@ -34,8 +34,10 @@ case "$state" in
   *) echo "Can't reach $TV. Check the TV is on, on the same Wi-Fi, and has USB/network debugging turned on." >&2; exit 1 ;;
 esac
 
+# Usa el APK que compilaste (out/) y, si no existe, el que viene en el repo (dist/).
 APK=out/tvhome.apk
-[ -f "$APK" ] || { echo "Falta $APK: ejecuta primero sh build.sh" >&2; exit 1; }
+[ -f "$APK" ] || APK=dist/tvhome.apk
+[ -f "$APK" ] || { echo "Falta el APK: ejecuta sh build.sh" >&2; exit 1; }
 
 echo "Installing… If your TV shows a Google Play Protect message, follow it on the TV to allow the install."
 if ! out=$(adb -s "$TV" install -r "$APK" 2>&1); then
