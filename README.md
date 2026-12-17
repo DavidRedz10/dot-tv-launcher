@@ -1,5 +1,9 @@
 # Dot OS: launcher estilo Nothing para Android TV
 
+![Vista previa de la pantalla de inicio de Dot OS](preview/vista-previa.png)
+
+*Vista previa dibujada en el PC, con datos de ejemplo e iniciales en lugar de los iconos.*
+
 Primera versión. **Compilada, pero todavía sin probar en un televisor.**
 
 Basado en la idea, los scripts de instalación y `HomeButton.java` de [tv-detox](https://github.com/Ansub/tv-detox)
