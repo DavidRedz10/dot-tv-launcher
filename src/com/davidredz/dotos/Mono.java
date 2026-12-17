@@ -1,5 +1,9 @@
 package com.davidredz.dotos;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
 /**
  * Convierte el icono de una app en una figura de un solo color, sin su fondo, para que todos se vean iguales.
  * Toma como fondo el color del borde del icono. Java puro, para poder probarlo en el PC.
@@ -158,6 +162,9 @@ public final class Mono {
                 if (row[y * w + x])
                     for (int j = Math.max(0, y - r); j <= Math.min(h - 1, y + r); j++) fat[j * w + x] = true;
         int[] queue = new int[w * h];
+        List<int[]> groups = new ArrayList<int[]>();
+        List<int[]> info = new ArrayList<int[]>(); // píxeles reales y centro de cada grupo
+        int largest = 0;
         for (int start = 0; start < w * h; start++) {
             if (!fat[start]) continue;
             int size = 0, end = 0, real = 0;
@@ -178,9 +185,16 @@ public final class Mono {
                         queue[end++] = j;
                     }
             }
-            if (real == 0 || real >= total * 0.15f) continue;
-            if (Math.abs(sumX / real - w / 2) > w / 8 && Math.abs(sumY / real - h / 2) > h / 8)
-                for (int k = 0; k < size; k++) alpha[queue[k]] = 0;
+            if (real == 0) continue;
+            largest = Math.max(largest, real);
+            groups.add(Arrays.copyOf(queue, size));
+            info.add(new int[] {real, (int) (sumX / real), (int) (sumY / real)});
+        }
+        for (int g = 0; g < groups.size(); g++) {
+            int[] n = info.get(g);
+            if (n[0] >= largest * 0.6f) continue;
+            if (Math.abs(n[1] - w / 2) > w / 8 && Math.abs(n[2] - h / 2) > h / 8)
+                for (int i : groups.get(g)) alpha[i] = 0;
         }
     }
 
