@@ -50,6 +50,7 @@ import java.net.HttpURLConnection;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.net.URL;
+import java.net.URLEncoder;
 import java.util.*;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -95,7 +96,7 @@ public class MainActivity extends Activity {
         saveConfig(i);
     }
 
-    /** am start ... --es name David --es city_lat 4.711 --es city_lon -74.072 */
+    /** am start ... --es name David --es city "Medellin" (o --es city_lat 4.711 --es city_lon -74.072) */
     private void saveConfig(Intent i) {
         if (i == null) return;
         if ("off".equals(i.getStringExtra("admin")))
@@ -107,6 +108,12 @@ public class MainActivity extends Activity {
             String v = i.getStringExtra(k);
             if (v != null) e.putString(k, v);
         }
+        // Ciudad nueva: se olvidan las coordenadas anteriores. Coordenadas a mano: mandan sobre la ciudad.
+        String city = i.getStringExtra("city");
+        if (city != null) {
+            e.putString("city", city.trim()).remove("city_lat").remove("city_lon");
+            state.weather = "--°C";
+        } else if (i.hasExtra("city_lat") || i.hasExtra("city_lon")) e.remove("city");
         e.apply();
         lastWeather = 0;
         // Por si cambió el estilo de los iconos.
@@ -475,21 +482,25 @@ public class MainActivity extends Activity {
 
     private void network() {
         if (System.currentTimeMillis() - lastWeather <= 1800000) return;
+        final String city = prefs().getString("city", "");
         final String lat = prefs().getString("city_lat", "4.711"), lon = prefs().getString("city_lon", "-74.072");
         new Thread() {
             @Override public void run() {
                 String temp = null;
                 try {
-                    HttpURLConnection h = (HttpURLConnection) new URL("https://api.open-meteo.com/v1/forecast?latitude="
-                            + Float.parseFloat(lat) + "&longitude=" + Float.parseFloat(lon)
-                            + "&current=temperature_2m").openConnection();
-                    h.setConnectTimeout(4000);
-                    h.setReadTimeout(4000);
-                    BufferedReader r = new BufferedReader(new InputStreamReader(h.getInputStream(), "UTF-8"));
-                    StringBuilder body = new StringBuilder();
-                    for (String line; (line = r.readLine()) != null; ) body.append(line);
-                    r.close();
-                    temp = Math.round(new JSONObject(body.toString()).getJSONObject("current")
+                    String at = lat, to = lon;
+                    if (city.length() > 0) {
+                        // Una sola vez: convierte el nombre de la ciudad en coordenadas y las guarda.
+                        JSONObject found = find(city);
+                        at = found.getString("latitude");
+                        to = found.getString("longitude");
+                        // Si mientras tanto cambiaron la ciudad, estas coordenadas ya no sirven.
+                        if (!city.equals(prefs().getString("city", ""))) return;
+                        prefs().edit().putString("city_lat", at).putString("city_lon", to).remove("city").apply();
+                    }
+                    temp = Math.round(get("https://api.open-meteo.com/v1/forecast?latitude="
+                            + Float.parseFloat(at) + "&longitude=" + Float.parseFloat(to)
+                            + "&current=temperature_2m").getJSONObject("current")
                             .getDouble("temperature_2m")) + "°C";
                 } catch (Exception ignored) {}
                 final String w = temp;
@@ -504,6 +515,27 @@ public class MainActivity extends Activity {
                 });
             }
         }.start();
+    }
+
+    /** "Medellin" o "Cartagena, CO" (con código de país, si hay varias ciudades con ese nombre). */
+    private static JSONObject find(String city) throws Exception {
+        String[] parts = city.split(",");
+        String url = "https://geocoding-api.open-meteo.com/v1/search?count=1&name="
+                + URLEncoder.encode(parts[0].trim(), "UTF-8");
+        if (parts.length > 1 && parts[1].trim().length() == 2)
+            url += "&countryCode=" + URLEncoder.encode(parts[1].trim().toUpperCase(Locale.ROOT), "UTF-8");
+        return get(url).getJSONArray("results").getJSONObject(0);
+    }
+
+    private static JSONObject get(String url) throws Exception {
+        HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
+        h.setConnectTimeout(4000);
+        h.setReadTimeout(4000);
+        BufferedReader r = new BufferedReader(new InputStreamReader(h.getInputStream(), "UTF-8"));
+        StringBuilder body = new StringBuilder();
+        for (String line; (line = r.readLine()) != null; ) body.append(line);
+        r.close();
+        return new JSONObject(body.toString());
     }
 
     private void start(Intent i) {

@@ -4,6 +4,7 @@
 #   sh install.sh <TV_IP>                                        apps elegidas automáticamente
 #   sh install.sh <TV_IP> "com.netflix.ninja,com.spotify.tv.android"
 #   sh install.sh <TV_IP> "" "Ana"                               nombre para el saludo
+#   sh install.sh <TV_IP> "" "Ana" "Medellin"                    ciudad del clima ("Cartagena, CO")
 #
 # On Google TV (Chromecast with Google TV and others) the TV's own home screen is left on.
 # GOOGLE_TV=1 turns it off anyway; only do that if you can reconnect over USB or port 5555.
@@ -12,8 +13,8 @@
 set -e
 cd "$(dirname "$0")"
 
-TARGET="$1"; APPS="$2"; GREET="$3"
-[ -n "$TARGET" ] || { echo "Usage: sh install.sh <TV_IP> [\"app1,app2,...\"] [\"nombre\"]" >&2; exit 1; }
+TARGET="$1"; APPS="$2"; GREET="$3"; CITY="$4"
+[ -n "$TARGET" ] || { echo "Usage: sh install.sh <TV_IP> [\"app1,app2,...\"] [\"nombre\"] [\"ciudad\"]" >&2; exit 1; }
 command -v adb >/dev/null 2>&1 || {
   echo "adb is missing. Install it first:" >&2
   echo "  Mac:     brew install android-platform-tools" >&2
@@ -54,11 +55,13 @@ if [ -n "$APPS" ]; then
   adb -s "$TV" shell am start -n com.davidredz.dotos/.MainActivity --es apps "\"$APPS\"" >/dev/null
 fi
 
-if [ -n "$GREET" ]; then
-  # Entre comillas simples para el shell del TV: admite espacios, tildes y apóstrofos.
-  quoted=$(printf '%s' "$GREET" | sed "s/'/'\\\\''/g")
-  adb -s "$TV" shell am start -n com.davidredz.dotos/.MainActivity --es name "'$quoted'" >/dev/null
-fi
+# Guarda un texto en la app. Entre comillas simples para el shell del TV: admite espacios, tildes y apóstrofos.
+config() {
+  quoted=$(printf '%s' "$2" | sed "s/'/'\\\\''/g")
+  adb -s "$TV" shell am start -n com.davidredz.dotos/.MainActivity --es "$1" "'$quoted'" >/dev/null
+}
+[ -z "$GREET" ] || config name "$GREET"
+[ -z "$CITY" ] || config city "$CITY"
 
 ME=com.davidredz.dotos/.MainActivity
 # Keeps adb's exit status, so a failed command on the TV counts as failed here.
