@@ -297,6 +297,25 @@ if [ -n "$revert_apps" ] && [ -z "$home_ok" ]; then
   fi
 fi
 
+# Dibujos propios (opcional): icons/youtube.png, spotify.png, netflix.png, prime.png o disney.png.
+if [ -d icons ]; then
+  DIR=/sdcard/Android/data/com.davidredz.dotos/files/icons
+  sh_tv "mkdir -p $DIR" >/dev/null 2>&1 || true
+  for pair in youtube:com.google.android.youtube.tv spotify:com.spotify.tv.android netflix:com.netflix.ninja \
+      prime:com.amazon.amazonvideo.livingroom disney:com.disney.disneyplus; do
+    file=icons/${pair%%:*}.png
+    [ -f "$file" ] || continue
+    # MSYS_NO_PATHCONV: Git Bash en Windows convierte las rutas que empiezan por /.
+    if MSYS_NO_PATHCONV=1 adb -s "$TV" push "$file" "$DIR/${pair#*:}.png" >/dev/null 2>&1; then
+      echo "Icono copiado: $file"
+    else
+      echo "No se pudo copiar $file" >&2
+    fi
+  done
+  # Para que la app los vuelva a leer.
+  sh_tv am force-stop com.davidredz.dotos >/dev/null 2>&1 || true
+fi
+
 # Acceso a notificaciones: es lo que Android pide para ver qué suena en Spotify.
 if sh_tv cmd notification allow_listener com.davidredz.dotos/com.davidredz.dotos.Media >/dev/null 2>&1; then
   echo "Mini reproductor activado."

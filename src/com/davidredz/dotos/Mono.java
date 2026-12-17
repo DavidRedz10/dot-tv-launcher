@@ -16,6 +16,11 @@ public final class Mono {
 
     /** argb sin premultiplicar. Devuelve blanco con transparencia, recortado a la figura; null si está vacío. */
     public static Mono from(int[] argb, int w, int h) {
+        return from(argb, w, h, true);
+    }
+
+    /** clean: quitar restos en las esquinas; no conviene en dibujos propios hechos de puntos sueltos. */
+    public static Mono from(int[] argb, int w, int h, boolean clean) {
         int[] count = new int[4096], red = new int[4096], green = new int[4096], blue = new int[4096];
         int best = -1;
         for (int y = 0; y < h; y++)
@@ -57,7 +62,7 @@ public final class Mono {
         if (solid < opaque * 0.03f)
             for (int i = 0; i < w * h; i++) alpha[i] = argb[i] >>> 24;
 
-        clearCorners(argb, alpha, w, h);
+        if (clean) clearCorners(argb, alpha, w, h);
 
         int left = w, top = h, right = -1, bottom = -1;
         for (int y = 0; y < h; y++)
@@ -153,8 +158,23 @@ public final class Mono {
         return best;
     }
 
-    /** Escala para que figuras anchas y cuadradas pesen parecido dentro de la tarjeta. */
-    public float scale(float maxWidth, float maxHeight, float area) {
-        return (float) Math.min(Math.min(maxWidth / width, maxHeight / height), Math.sqrt(area / (width * height)));
+    /** La figura como matriz de n x n puntos, centrada y con un margen de un punto. */
+    public boolean[] dots(int n) {
+        boolean[] on = new boolean[n * n];
+        // Las figuras macizas se achican un poco para que no pesen más que las de texto.
+        float cell = (float) Math.max(Math.max(width, height) / (n - 2.0), Math.sqrt(width * height) / (n * 0.76));
+        float left = (n - width / cell) / 2, top = (n - height / cell) / 2;
+        for (int row = 0; row < n; row++)
+            for (int col = 0; col < n; col++) {
+                int sum = 0;
+                for (int j = 0; j < 5; j++)
+                    for (int i = 0; i < 5; i++) {
+                        int x = (int) Math.floor((col - left + (i + 0.5f) / 5) * cell);
+                        int y = (int) Math.floor((row - top + (j + 0.5f) / 5) * cell);
+                        if (x >= 0 && y >= 0 && x < width && y < height) sum += pixels[y * width + x] >>> 24;
+                    }
+                on[row * n + col] = sum > 25 * 255 * 0.38f;
+            }
+        return on;
     }
 }

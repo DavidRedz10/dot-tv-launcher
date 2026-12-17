@@ -94,6 +94,11 @@ Las apps se eligen con el botón **+** y se ordenan manteniendo OK sobre una (fl
 soltarla). Arriba a la derecha están **Tema** (automático, claro u oscuro; el automático es claro de 6:00 a
 18:00), **Ajustes** y **Apagar** (30 o 60 minutos). También sirve `--es theme claro`.
 
+Los iconos se muestran como una matriz de 44×44 puntos, generada en el TV a partir del icono de cada app. Si
+prefieres tus propios dibujos, crea una carpeta `icons/` junto a `install.sh` con `youtube.png`, `spotify.png`,
+`netflix.png`, `prime.png` o `disney.png` (figura clara sobre fondo liso) y vuelve a ejecutar el script. Esa
+carpeta no se sube al repo.
+
 Abajo a la derecha, el mini reproductor muestra lo que suena en la app de Spotify del TV, con anterior,
 pausa y siguiente. Para verlo, install.sh le da a Dot OS **acceso a notificaciones**, que es lo que Android
 exige. La app no lee ni guarda notificaciones (`Media.java` está vacío). Si la música suena en el celular sin

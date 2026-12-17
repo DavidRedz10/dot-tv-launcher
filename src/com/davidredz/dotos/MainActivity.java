@@ -38,6 +38,7 @@ import android.view.View;
 import org.json.JSONObject;
 
 import java.io.BufferedReader;
+import java.io.File;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.InetSocketAddress;
@@ -49,7 +50,7 @@ public class MainActivity extends Activity {
     private final Ui.State state = new Ui.State();
     private final Handler handler = new Handler();
     private final Map<String, Bitmap> icons = new HashMap<String, Bitmap>();
-    private final Map<String, Mono> shapes = new HashMap<String, Mono>();
+    private static final int DOTS = 44;
     private Screen screen;
     private final List<String> inputIds = new ArrayList<String>();
     private long lastWeather;
@@ -67,6 +68,8 @@ public class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        // Crea la carpeta de dibujos propios para que install.sh pueda copiarlos.
+        getExternalFilesDir("icons");
         saveConfig(getIntent());
         screen = new Screen(this);
         setContentView(screen);
@@ -608,17 +611,59 @@ public class MainActivity extends Activity {
             Bitmap b = icons.get(pkg);
             if (b == null) {
                 if (icons.containsKey(pkg)) return;
-                b = mono(pkg);
+                // Al tamaño real en pantalla, para que los puntos queden nítidos.
+                b = matrix(pkg, Math.round(size * Math.min(getWidth() / (float) Ui.WIDTH, getHeight() / (float) Ui.HEIGHT)));
                 icons.put(pkg, b);
                 if (b == null) return;
             }
-            Mono m = shapes.get(pkg);
-            float k = m.scale(size * 1.2f, size, size * size * 0.72f), w = m.width * k, h = m.height * k;
-            float left = x + (size - w) / 2, top = y + (size - h) / 2;
             fill(0xFFFFFFFF);
             paint.setFilterBitmap(true);
             paint.setColorFilter(new PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN));
-            canvas.drawBitmap(b, null, new RectF(left, top, left + w, top + h), paint);
+            canvas.drawBitmap(b, null, new RectF(x, y, x + size, y + size), paint);
+        }
+
+        /** La figura de la app en 44 x 44 puntos. Se dibuja una sola vez por app. */
+        private Bitmap matrix(String pkg, int px) {
+            Mono m = custom(pkg);
+            if (m == null) m = shape(pkg);
+            if (m == null || px < DOTS) return null;
+            boolean[] on = m.dots(DOTS);
+            Bitmap out = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888);
+            Canvas c = new Canvas(out);
+            Paint dot = new Paint(Paint.ANTI_ALIAS_FLAG);
+            dot.setColor(0xFFFFFFFF);
+            float cell = px / (float) DOTS;
+            for (int i = 0; i < on.length; i++)
+                if (on[i]) c.drawCircle((i % DOTS + 0.5f) * cell, (i / DOTS + 0.5f) * cell, cell * 0.47f, dot);
+            return out;
+        }
+
+        /** Dibujo propio: Android/data/com.davidredz.dotos/files/icons/<paquete>.png */
+        private Mono custom(String pkg) {
+            File dir = getExternalFilesDir("icons");
+            if (dir == null) return null;
+            Bitmap image = BitmapFactory.decodeFile(new File(dir, pkg + ".png").getPath());
+            if (image == null) return null;
+            float k = Math.min(1f, 512f / Math.max(image.getWidth(), image.getHeight()));
+            int w = Math.max(16, Math.round(image.getWidth() * k)), h = Math.max(16, Math.round(image.getHeight() * k));
+            int[] px = new int[w * h];
+            Bitmap.createScaledBitmap(image, w, h, true).getPixels(px, 0, w, 0, 0, w, h);
+            return Mono.from(px, w, h, false);
+        }
+
+        private Mono shape(String pkg) {
+            try {
+                Drawable d = icon(getPackageManager().getApplicationInfo(pkg, 0));
+                int n = 384;
+                Bitmap full = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888);
+                d.setBounds(0, 0, n, n);
+                d.draw(new Canvas(full));
+                int[] px = new int[n * n];
+                full.getPixels(px, 0, n, 0, 0, n, n);
+                return Mono.from(px, n, n);
+            } catch (Exception e) {
+                return null;
+            }
         }
 
         /** El icono en su mayor resolución, no en la que corresponde a la densidad del TV. */
@@ -634,27 +679,6 @@ public class MainActivity extends Activity {
             return d;
         }
 
-        /** Se calcula una sola vez por app. */
-        private Bitmap mono(String pkg) {
-            try {
-                Drawable d = icon(getPackageManager().getApplicationInfo(pkg, 0));
-                int n = 384;
-                Bitmap full = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888);
-                d.setBounds(0, 0, n, n);
-                d.draw(new Canvas(full));
-                int[] px = new int[n * n];
-                full.getPixels(px, 0, n, 0, 0, n, n);
-                Mono m = Mono.from(px, n, n);
-                if (m == null) return null;
-                shapes.put(pkg, m);
-                Bitmap shape = Bitmap.createBitmap(m.pixels, m.width, m.height, Bitmap.Config.ARGB_8888);
-                // Al reducirlo en pantalla, los niveles intermedios evitan los dientes de sierra.
-                shape.setHasMipMap(true);
-                return shape;
-            } catch (Exception e) {
-                return null;
-            }
-        }
 
     }
 }
