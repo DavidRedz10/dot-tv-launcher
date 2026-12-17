@@ -16,6 +16,9 @@ import android.graphics.*;
 import android.graphics.drawable.Drawable;
 import android.net.ConnectivityManager;
 import android.net.NetworkInfo;
+import android.media.tv.TvContract;
+import android.media.tv.TvInputInfo;
+import android.media.tv.TvInputManager;
 import android.net.wifi.WifiInfo;
 import android.net.wifi.WifiManager;
 import android.content.BroadcastReceiver;
@@ -43,6 +46,7 @@ public class MainActivity extends Activity {
     private final Handler handler = new Handler();
     private final Map<String, Drawable> icons = new HashMap<String, Drawable>();
     private Screen screen;
+    private final List<String> inputIds = new ArrayList<String>();
     private long lastWeather;
     private boolean backHeld;
 
@@ -166,9 +170,50 @@ public class MainActivity extends Activity {
         state.ram = String.format(Locale.US, "%.1f GB", m.availMem / 1e9);
 
         wifi();
+        loadInputs();
         screenTime();
         network();
         screen.invalidate();
+    }
+
+    /** Entradas físicas HDMI del televisor (máximo 4). */
+    private void loadInputs() {
+        inputIds.clear();
+        state.inputs.clear();
+        TvInputManager tim = (TvInputManager) getSystemService(TV_INPUT_SERVICE);
+        if (tim != null) {
+            List<TvInputInfo> all = new ArrayList<TvInputInfo>(tim.getTvInputList());
+            Collections.sort(all, new Comparator<TvInputInfo>() {
+                @Override public int compare(TvInputInfo a, TvInputInfo b) {
+                    return a.getId().compareTo(b.getId());
+                }
+            });
+            for (TvInputInfo in : all) {
+                if (in.getType() != TvInputInfo.TYPE_HDMI || in.getParentId() != null || inputIds.size() == 4) continue;
+                CharSequence name = in.loadLabel(this);
+                inputIds.add(in.getId());
+                state.inputs.add(name == null ? "HDMI " + inputIds.size() : name.toString());
+            }
+        }
+        if (state.row == 1 && state.inputs.isEmpty()) state.row = 2;
+        state.col = Math.max(0, Math.min(state.col, Ui.columns(state, state.row) - 1));
+    }
+
+    /** Cambia a una entrada. Prueba las apps de TV conocidas y, si no, la que elija el sistema. */
+    private void openInput(String id) {
+        Intent view = new Intent(Intent.ACTION_VIEW, TvContract.buildChannelUriForPassthroughInput(id));
+        List<Intent> tries = new ArrayList<Intent>();
+        ResolveInfo def = getPackageManager().resolveActivity(view, PackageManager.MATCH_DEFAULT_ONLY);
+        if (def != null && "com.google.android.tv.inputplayer".equals(def.activityInfo.packageName))
+            tries.add(new Intent(view).setClassName(def.activityInfo.packageName, def.activityInfo.name));
+        tries.add(new Intent(view).setClassName("com.android.tv", "com.android.tv.MainActivity"));
+        tries.add(new Intent(view).setClassName("com.droidlogic.android.tv", "com.android.tv.TvActivity"));
+        tries.add(view);
+        for (Intent i : tries)
+            try {
+                startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                return;
+            } catch (Exception ignored) {}
     }
 
     /** Señal Wi-Fi en barras, de 1 a 4. */
@@ -277,6 +322,8 @@ public class MainActivity extends Activity {
             prefs().edit().putString("theme", state.light ? "claro" : "oscuro").apply();
             screen.invalidate();
         } else if (state.row == 1) {
+            if (state.col < inputIds.size()) openInput(inputIds.get(state.col));
+        } else if (state.row == 2) {
             if (state.col == state.apps.size()) chooseApps();
             else start(launchIntent(state.apps.get(state.col)));
         } else {
@@ -351,8 +398,8 @@ public class MainActivity extends Activity {
 
         @Override public boolean onKeyDown(int code, KeyEvent e) {
             int row = state.row, col = state.col;
-            if (code == KeyEvent.KEYCODE_DPAD_UP) row = Math.max(0, row - 1);
-            else if (code == KeyEvent.KEYCODE_DPAD_DOWN) row = Math.min(2, row + 1);
+            if (code == KeyEvent.KEYCODE_DPAD_UP) row = Math.max(0, row - (row == 2 && state.inputs.isEmpty() ? 2 : 1));
+            else if (code == KeyEvent.KEYCODE_DPAD_DOWN) row = Math.min(3, row + (row == 0 && state.inputs.isEmpty() ? 2 : 1));
             else if (code == KeyEvent.KEYCODE_DPAD_LEFT) col--;
             else if (code == KeyEvent.KEYCODE_DPAD_RIGHT) col++;
             else if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER) {

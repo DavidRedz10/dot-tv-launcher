@@ -65,7 +65,8 @@ Mi TV es un <marca y modelo>.
 
 - Todavía no está probado en un televisor real.
 - Apagar apps del sistema puede dejar un TV sin arrancar. Úsalo bajo tu propio riesgo.
-- Dot OS no tiene accesos a HDMI: cambia de entrada con el botón del control.
+- Las entradas HDMI aparecen solo en televisores, no en cajas como Chromecast. Si una no abre, usa el
+  botón de entrada del control.
 - En Google TV, deja activa su pantalla de inicio original.
 
 ## Instalar a mano
