@@ -195,7 +195,7 @@ public class MainActivity extends Activity {
                 state.inputs.add(name == null ? "HDMI " + inputIds.size() : name.toString());
             }
         }
-        if (state.row == 1 && state.inputs.isEmpty()) state.row = 2;
+        if (state.row == 2 && state.inputs.isEmpty()) state.row = 1;
         state.col = Math.max(0, Math.min(state.col, Ui.columns(state, state.row) - 1));
     }
 
@@ -321,9 +321,9 @@ public class MainActivity extends Activity {
             state.light = !state.light;
             prefs().edit().putString("theme", state.light ? "claro" : "oscuro").apply();
             screen.invalidate();
-        } else if (state.row == 1) {
-            if (state.col < inputIds.size()) openInput(inputIds.get(state.col));
         } else if (state.row == 2) {
+            if (state.col < inputIds.size()) openInput(inputIds.get(state.col));
+        } else if (state.row == 1) {
             if (state.col == state.apps.size()) chooseApps();
             else start(launchIntent(state.apps.get(state.col)));
         } else {
@@ -398,8 +398,8 @@ public class MainActivity extends Activity {
 
         @Override public boolean onKeyDown(int code, KeyEvent e) {
             int row = state.row, col = state.col;
-            if (code == KeyEvent.KEYCODE_DPAD_UP) row = Math.max(0, row - (row == 2 && state.inputs.isEmpty() ? 2 : 1));
-            else if (code == KeyEvent.KEYCODE_DPAD_DOWN) row = Math.min(3, row + (row == 0 && state.inputs.isEmpty() ? 2 : 1));
+            if (code == KeyEvent.KEYCODE_DPAD_UP) row = Math.max(0, row - (row == 3 && state.inputs.isEmpty() ? 2 : 1));
+            else if (code == KeyEvent.KEYCODE_DPAD_DOWN) row = Math.min(3, row + (row == 1 && state.inputs.isEmpty() ? 2 : 1));
             else if (code == KeyEvent.KEYCODE_DPAD_LEFT) col--;
             else if (code == KeyEvent.KEYCODE_DPAD_RIGHT) col++;
             else if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER) {

@@ -31,7 +31,7 @@ public final class Ui {
         public float screenRatio, storageRatio;
         public List<String> apps = new ArrayList<String>(), labels = new ArrayList<String>();
         /** fila 0: botón de tema; 1: entradas HDMI; 2: apps y "+"; 3: tarjetas. */
-        public int row = 2, col = 0;
+        public int row = 1, col = 0;
         /** Nombres de las entradas del TV; vacía en un Chromecast u otra caja. */
         public List<String> inputs = new ArrayList<String>();
         public boolean light;
@@ -40,7 +40,7 @@ public final class Ui {
     }
 
     public static int columns(State s, int row) {
-        return row == 0 ? 1 : row == 1 ? s.inputs.size() : row == 2 ? s.apps.size() + 1 : 3;
+        return row == 0 ? 1 : row == 1 ? s.apps.size() + 1 : row == 2 ? s.inputs.size() : 3;
     }
 
     public static void draw(G g, State s) {
@@ -51,8 +51,8 @@ public final class Ui {
         header(g, s);
         art(g);
         clock(g, s);
-        inputs(g, s);
         apps(g, s);
+        inputs(g, s);
         cards(g, s);
     }
 
@@ -93,25 +93,24 @@ public final class Ui {
         g.circle(70 + g.measure(hello, 21, G.SANS) + 12, 311, 4, RED);
     }
 
-    /** Selector de entrada, alineado a la derecha bajo la figura. */
+    /** Selector de entrada, alineado a la izquierda debajo de las apps. */
     private static void inputs(G g, State s) {
-        float x = WIDTH - 68;
-        for (int i = s.inputs.size() - 1; i >= 0; i--) {
+        float x = 68;
+        for (int i = 0; i < s.inputs.size(); i++) {
             String name = s.inputs.get(i);
             float w = g.measure(name, 15, G.SANS) + 46;
-            x -= w;
-            boolean f = s.row == 1 && s.col == i;
-            g.rect(x, 304, w, 36, 18, f ? FG : CARD);
-            g.circle(x + 18, 322, 3.5f, RED);
-            g.text(name, x + 30, 327, 15, G.SANS, f ? BG : FG);
-            x -= 10;
+            boolean f = s.row == 2 && s.col == i;
+            g.rect(x, 524, w, 36, 18, f ? FG : CARD);
+            g.circle(x + 18, 542, 3.5f, RED);
+            g.text(name, x + 30, 547, 15, G.SANS, f ? BG : FG);
+            x += w + 10;
         }
     }
 
     private static void apps(G g, State s) {
         for (int i = 0; i <= s.apps.size(); i++) {
-            float x = 68 + i * 137.3f, y = 408, size = 108;
-            boolean f = s.row == 2 && s.col == i, add = i == s.apps.size();
+            float x = 68 + i * 137.3f, y = 372, size = 108;
+            boolean f = s.row == 1 && s.col == i, add = i == s.apps.size();
             if (f) { x -= 5; y -= 5; size += 10; }
             if (add) {
                 g.stroke(x, y, size, size, 24, f ? FG : DIM, 2, true);
