@@ -38,9 +38,9 @@ public class Preview implements G {
         return (float) fonts[font].deriveFont(size).getStringBounds(s, g.getFontRenderContext()).getWidth();
     }
     public void cover(float x, float y, float size) {}
-    public void icon(String pkg, float x, float y, float size) {
+    public void icon(String pkg, float x, float y, float size, int color) {
         String s = initials.get(pkg);
-        text(s, x + size / 2 - measure(s, 30, DOT) / 2, y + size / 2 + 11, 30, DOT, light ? 0xFF141416 : 0xFFF4F4F4);
+        text(s, x + size / 2 - measure(s, 30, DOT) / 2, y + size / 2 + 11, 30, DOT, color);
     }
 
     public static void main(String[] args) throws Exception {

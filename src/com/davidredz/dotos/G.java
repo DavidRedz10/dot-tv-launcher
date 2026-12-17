@@ -9,8 +9,8 @@ public interface G {
     void line(float x1, float y1, float x2, float y2, int color, float width);
     void text(String s, float x, float baseline, float size, int font, int color);
     float measure(String s, float size, int font);
-    /** Icono de la app instalada, en blanco y negro. */
-    void icon(String pkg, float x, float y, float size);
+    /** Figura del icono de la app, de un solo color, centrada en el cuadro. */
+    void icon(String pkg, float x, float y, float size, int color);
     /** Carátula de lo que suena, en blanco y negro. No dibuja nada si no hay. */
     void cover(float x, float y, float size);
 }

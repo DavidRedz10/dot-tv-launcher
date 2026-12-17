@@ -46,7 +46,8 @@ import java.util.*;
 public class MainActivity extends Activity {
     private final Ui.State state = new Ui.State();
     private final Handler handler = new Handler();
-    private final Map<String, Drawable> icons = new HashMap<String, Drawable>();
+    private final Map<String, Bitmap> icons = new HashMap<String, Bitmap>();
+    private final Map<String, Mono> shapes = new HashMap<String, Mono>();
     private Screen screen;
     private final List<String> inputIds = new ArrayList<String>();
     private long lastWeather;
@@ -601,19 +602,41 @@ public class MainActivity extends Activity {
             canvas.drawBitmap(cover, null, new RectF(x, y, x + size, y + size), paint);
         }
 
-        @Override public void icon(String pkg, float x, float y, float size) {
-            Drawable d = icons.get(pkg);
-            if (d == null) try {
-                d = getPackageManager().getApplicationIcon(pkg);
-                ColorMatrix grey = new ColorMatrix();
-                grey.setSaturation(0);
-                d.setColorFilter(new ColorMatrixColorFilter(grey));
-                icons.put(pkg, d);
-            } catch (Exception e) {
-                return;
+        @Override public void icon(String pkg, float x, float y, float size, int color) {
+            Bitmap b = icons.get(pkg);
+            if (b == null) {
+                if (icons.containsKey(pkg)) return;
+                b = mono(pkg);
+                icons.put(pkg, b);
+                if (b == null) return;
             }
-            d.setBounds((int) x, (int) y, (int) (x + size), (int) (y + size));
-            d.draw(canvas);
+            Mono m = shapes.get(pkg);
+            float k = m.scale(size * 1.2f, size, size * size * 0.72f), w = m.width * k, h = m.height * k;
+            float left = x + (size - w) / 2, top = y + (size - h) / 2;
+            fill(0xFFFFFFFF);
+            paint.setFilterBitmap(true);
+            paint.setColorFilter(new PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN));
+            canvas.drawBitmap(b, null, new RectF(left, top, left + w, top + h), paint);
         }
+
+        /** Se calcula una sola vez por app. */
+        private Bitmap mono(String pkg) {
+            try {
+                Drawable d = getPackageManager().getApplicationIcon(pkg);
+                int n = 160;
+                Bitmap full = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888);
+                d.setBounds(0, 0, n, n);
+                d.draw(new Canvas(full));
+                int[] px = new int[n * n];
+                full.getPixels(px, 0, n, 0, 0, n, n);
+                Mono m = Mono.from(px, n, n);
+                if (m == null) return null;
+                shapes.put(pkg, m);
+                return Bitmap.createBitmap(m.pixels, m.width, m.height, Bitmap.Config.ARGB_8888);
+            } catch (Exception e) {
+                return null;
+            }
+        }
+
     }
 }

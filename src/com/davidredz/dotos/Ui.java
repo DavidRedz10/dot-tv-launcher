@@ -161,7 +161,7 @@ public final class Ui {
                 g.line(x + size / 2, y + size / 2 - 11, x + size / 2, y + size / 2 + 11, f ? FG : GREY, 2);
             } else {
                 g.rect(x, y, size, size, 24, f ? FOCUS : CARD);
-                g.icon(s.apps.get(i), x + size / 2 - 29, y + size / 2 - 29, 58);
+                g.icon(s.apps.get(i), x + size / 2 - 29, y + size / 2 - 29, 58, FG);
                 if (f) {
                     g.stroke(x, y, size, size, 24, FG, 2.5f, false);
                     g.circle(x + size - 15, y + 15, 4.5f, RED);
