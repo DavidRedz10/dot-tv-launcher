@@ -1,0 +1,14 @@
+package com.davidredz.dotos;
+
+/** Lo mínimo que la interfaz necesita para dibujarse: Android en el TV, Java2D en la vista previa. */
+public interface G {
+    int SANS = 0, DOT = 1, DOT_BOLD = 2;
+    void rect(float x, float y, float w, float h, float r, int color);
+    void stroke(float x, float y, float w, float h, float r, int color, float width, boolean dashed);
+    void circle(float cx, float cy, float r, int color);
+    void line(float x1, float y1, float x2, float y2, int color, float width);
+    void text(String s, float x, float baseline, float size, int font, int color);
+    float measure(String s, float size, int font);
+    /** Icono de la app instalada, en blanco y negro. */
+    void icon(String pkg, float x, float y, float size);
+}

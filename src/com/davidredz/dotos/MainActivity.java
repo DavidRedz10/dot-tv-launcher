@@ -1,0 +1,411 @@
+package com.davidredz.dotos;
+
+import android.app.Activity;
+import android.app.ActivityManager;
+import android.app.AlertDialog;
+import android.app.AppOpsManager;
+import android.app.usage.UsageEvents;
+import android.app.usage.UsageStatsManager;
+import android.content.Context;
+import android.content.DialogInterface;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
+import android.graphics.*;
+import android.graphics.drawable.Drawable;
+import android.net.ConnectivityManager;
+import android.net.NetworkInfo;
+import android.os.Bundle;
+import android.os.Environment;
+import android.os.Handler;
+import android.os.Process;
+import android.os.StatFs;
+import android.provider.Settings;
+import android.view.KeyEvent;
+import android.view.View;
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.InetSocketAddress;
+import java.net.Socket;
+import java.net.URL;
+import java.util.*;
+
+public class MainActivity extends Activity {
+    private final Ui.State state = new Ui.State();
+    private final Handler handler = new Handler();
+    private final Map<String, Drawable> icons = new HashMap<String, Drawable>();
+    private Screen screen;
+    private long lastWeather;
+    private boolean backHeld;
+
+    private final Runnable tick = new Runnable() {
+        @Override public void run() {
+            refresh();
+            handler.postDelayed(this, 30000);
+        }
+    };
+
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        saveConfig(getIntent());
+        screen = new Screen(this);
+        setContentView(screen);
+        screen.requestFocus();
+    }
+
+    @Override protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        saveConfig(i);
+    }
+
+    /** am start ... --es name David --es city_lat 4.711 --es city_lon -74.072 --es hero "TEXTO" */
+    private void saveConfig(Intent i) {
+        if (i == null) return;
+        SharedPreferences.Editor e = prefs().edit();
+        for (String k : new String[] {"name", "city_lat", "city_lon", "hero", "apps"}) {
+            String v = i.getStringExtra(k);
+            if (v != null) e.putString(k, v);
+        }
+        e.apply();
+        lastWeather = 0;
+    }
+
+    private SharedPreferences prefs() {
+        return getSharedPreferences("config", 0);
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        loadApps();
+        handler.post(tick);
+        HomeButton.onHomeResumed(this);
+        HomeButton.onHomeOk(this);
+    }
+
+    @Override protected void onPause() {
+        super.onPause();
+        handler.removeCallbacks(tick);
+    }
+
+    private Intent launchIntent(String pkg) {
+        PackageManager pm = getPackageManager();
+        Intent i = pm.getLeanbackLaunchIntentForPackage(pkg);
+        return i != null ? i : pm.getLaunchIntentForPackage(pkg);
+    }
+
+    private String label(String pkg) {
+        try {
+            PackageManager pm = getPackageManager();
+            return pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString();
+        } catch (Exception e) {
+            return pkg;
+        }
+    }
+
+    private List<String> installed() {
+        LinkedHashSet<String> out = new LinkedHashSet<String>();
+        for (String category : new String[] {Intent.CATEGORY_LEANBACK_LAUNCHER, Intent.CATEGORY_LAUNCHER}) {
+            Intent q = new Intent(Intent.ACTION_MAIN).addCategory(category);
+            for (ResolveInfo r : getPackageManager().queryIntentActivities(q, 0))
+                if (!r.activityInfo.packageName.equals(getPackageName())) out.add(r.activityInfo.packageName);
+        }
+        return new ArrayList<String>(out);
+    }
+
+    private void loadApps() {
+        String saved = prefs().getString("apps", null);
+        List<String> wanted = new ArrayList<String>();
+        if (saved != null) wanted.addAll(Arrays.asList(saved.split("[,\\s]+")));
+        else {
+            wanted.addAll(Arrays.asList("com.google.android.youtube.tv", "com.netflix.ninja",
+                    "com.amazon.amazonvideo.livingroom", "com.disney.disneyplus", "com.spotify.tv.android",
+                    "com.wbd.stream"));
+            for (String p : installed()) if (!wanted.contains(p)) wanted.add(p);
+        }
+        state.apps.clear();
+        state.labels.clear();
+        for (String p : wanted)
+            if (state.apps.size() < Ui.MAX_APPS && launchIntent(p) != null) {
+                state.apps.add(p);
+                state.labels.add(label(p));
+            }
+        state.col = Math.min(state.col, Ui.columns(state, state.row) - 1);
+    }
+
+    private void refresh() {
+        Calendar c = Calendar.getInstance();
+        int hour = c.get(Calendar.HOUR_OF_DAY);
+        state.greeting = hour >= 5 && hour < 12 ? "Buenos días," : hour >= 12 && hour < 19 ? "Buenas tardes," : "Buenas noches,";
+        state.time = String.format(Locale.US, "%02d:%02d", hour, c.get(Calendar.MINUTE));
+        state.name = prefs().getString("name", "David");
+        state.heroTitle = prefs().getString("hero", "TU PELÍCULA DE HOY");
+
+        NetworkInfo n = ((ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE)).getActiveNetworkInfo();
+        state.network = n == null || !n.isConnected() ? "Sin red"
+                : n.getType() == ConnectivityManager.TYPE_WIFI ? "Wi-Fi" : "Ethernet";
+
+        StatFs fs = new StatFs(Environment.getDataDirectory().getPath());
+        double free = fs.getAvailableBytes() / 1e9, total = fs.getTotalBytes() / 1e9;
+        state.storage = String.format(Locale.US, "%.1f GB", free);
+        state.storageNote = String.format(Locale.US, "de %.0f GB en total", total);
+        state.storageRatio = (float) ((total - free) / total);
+
+        ActivityManager.MemoryInfo m = new ActivityManager.MemoryInfo();
+        ((ActivityManager) getSystemService(ACTIVITY_SERVICE)).getMemoryInfo(m);
+        state.ram = String.format(Locale.US, "%.1f GB", m.availMem / 1e9);
+
+        screenTime();
+        network();
+        screen.invalidate();
+    }
+
+    /** Suma el tiempo de las apps en primer plano desde medianoche, sin contar este launcher. */
+    private void screenTime() {
+        AppOpsManager ops = (AppOpsManager) getSystemService(APP_OPS_SERVICE);
+        if (ops.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), getPackageName())
+                != AppOpsManager.MODE_ALLOWED) return;
+        Calendar day = Calendar.getInstance();
+        day.set(Calendar.HOUR_OF_DAY, 0);
+        day.set(Calendar.MINUTE, 0);
+        day.set(Calendar.SECOND, 0);
+        long now = System.currentTimeMillis(), total = 0, since = 0;
+        String front = null;
+        UsageEvents events = ((UsageStatsManager) getSystemService(Context.USAGE_STATS_SERVICE))
+                .queryEvents(day.getTimeInMillis(), now);
+        UsageEvents.Event e = new UsageEvents.Event();
+        while (events.getNextEvent(e)) {
+            String p = e.getPackageName();
+            if (e.getEventType() == UsageEvents.Event.MOVE_TO_FOREGROUND) {
+                if (front != null) total += e.getTimeStamp() - since;
+                front = p.equals(getPackageName()) ? null : p;
+                since = e.getTimeStamp();
+            } else if (e.getEventType() == UsageEvents.Event.MOVE_TO_BACKGROUND && p.equals(front)) {
+                total += e.getTimeStamp() - since;
+                front = null;
+            }
+        }
+        if (front != null) total += now - since;
+        long min = total / 60000;
+        state.screenTime = (min / 60) + "h " + (min % 60) + "m";
+        state.screenNote = "Límite 4h";
+        state.screenRatio = Math.min(1f, min / 240f);
+    }
+
+    private void network() {
+        final boolean weather = System.currentTimeMillis() - lastWeather > 1800000;
+        final String lat = prefs().getString("city_lat", "4.711"), lon = prefs().getString("city_lon", "-74.072");
+        new Thread() {
+            @Override public void run() {
+                String ping = "Sin conexión";
+                try {
+                    Socket s = new Socket();
+                    try {
+                        long t = System.nanoTime();
+                        s.connect(new InetSocketAddress("1.1.1.1", 443), 2000);
+                        ping = "Ping " + (System.nanoTime() - t) / 1000000 + " ms";
+                    } finally {
+                        s.close();
+                    }
+                } catch (Exception ignored) {}
+                String temp = null;
+                if (weather) try {
+                    HttpURLConnection h = (HttpURLConnection) new URL("https://api.open-meteo.com/v1/forecast?latitude="
+                            + Float.parseFloat(lat) + "&longitude=" + Float.parseFloat(lon)
+                            + "&current=temperature_2m").openConnection();
+                    h.setConnectTimeout(4000);
+                    h.setReadTimeout(4000);
+                    BufferedReader r = new BufferedReader(new InputStreamReader(h.getInputStream(), "UTF-8"));
+                    StringBuilder body = new StringBuilder();
+                    for (String line; (line = r.readLine()) != null; ) body.append(line);
+                    r.close();
+                    temp = Math.round(new JSONObject(body.toString()).getJSONObject("current")
+                            .getDouble("temperature_2m")) + "°C";
+                } catch (Exception ignored) {}
+                final String p = ping, w = temp;
+                handler.post(new Runnable() {
+                    @Override public void run() {
+                        state.ping = p;
+                        if (w != null) {
+                            state.weather = w;
+                            lastWeather = System.currentTimeMillis();
+                        }
+                        screen.invalidate();
+                    }
+                });
+            }
+        }.start();
+    }
+
+    private void start(Intent i) {
+        if (i == null) return;
+        try {
+            startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (Exception ignored) {}
+    }
+
+    private void press() {
+        if (state.row == 0) {
+            String hero = state.apps.isEmpty() ? null : state.apps.get(0);
+            if (hero != null) start(launchIntent(hero));
+        } else if (state.row == 1) {
+            if (state.col == state.apps.size()) chooseApps();
+            else start(launchIntent(state.apps.get(state.col)));
+        } else {
+            start(new Intent(state.col == 1 ? Settings.ACTION_USAGE_ACCESS_SETTINGS
+                    : state.col == 3 ? Settings.ACTION_WIFI_SETTINGS : Settings.ACTION_SETTINGS));
+        }
+    }
+
+    /** Marcar y desmarcar apps; el orden es el orden en que se marcan. */
+    private void chooseApps() {
+        final List<String> all = installed();
+        final List<String> picked = new ArrayList<String>(state.apps);
+        CharSequence[] names = new CharSequence[all.size()];
+        boolean[] checked = new boolean[all.size()];
+        for (int i = 0; i < names.length; i++) {
+            names[i] = label(all.get(i));
+            checked[i] = picked.contains(all.get(i));
+        }
+        new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+                .setTitle("Apps en la pantalla (máximo " + Ui.MAX_APPS + ")")
+                .setMultiChoiceItems(names, checked, new DialogInterface.OnMultiChoiceClickListener() {
+                    @Override public void onClick(DialogInterface d, int which, boolean on) {
+                        if (on) picked.add(all.get(which));
+                        else picked.remove(all.get(which));
+                    }
+                })
+                .setPositiveButton("Guardar", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int which) {
+                        prefs().edit().putString("apps", android.text.TextUtils.join(",", picked)).apply();
+                        loadApps();
+                        screen.invalidate();
+                    }
+                })
+                .show();
+    }
+
+    @Override public void onBackPressed() {}
+
+    @Override public boolean onKeyUp(int code, KeyEvent ev) {
+        if (code == KeyEvent.KEYCODE_BACK) {
+            // Mantener Atrás abre el inicio original de Google TV.
+            backHeld = ev.getEventTime() - ev.getDownTime() >= 500 && HomeButton.openGoogleTv(this);
+            return true;
+        }
+        return super.onKeyUp(code, ev);
+    }
+
+    private final class Screen extends View implements G {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Typeface[] fonts;
+        private Canvas canvas;
+        private boolean okDown;
+
+        Screen(Context c) {
+            super(c);
+            setFocusable(true);
+            fonts = new Typeface[] {Typeface.create("sans-serif", Typeface.NORMAL),
+                    Typeface.createFromAsset(c.getAssets(), "doto900.ttf"),
+                    Typeface.createFromAsset(c.getAssets(), "doto700.ttf")};
+        }
+
+        @Override protected void onDraw(Canvas c) {
+            canvas = c;
+            c.drawColor(Ui.BG);
+            float s = Math.min(getWidth() / (float) Ui.WIDTH, getHeight() / (float) Ui.HEIGHT);
+            c.save();
+            c.scale(s, s);
+            Ui.draw(this, state);
+            c.restore();
+        }
+
+        @Override public boolean onKeyDown(int code, KeyEvent e) {
+            int row = state.row, col = state.col;
+            if (code == KeyEvent.KEYCODE_DPAD_UP) row = Math.max(0, row - 1);
+            else if (code == KeyEvent.KEYCODE_DPAD_DOWN) row = Math.min(2, row + 1);
+            else if (code == KeyEvent.KEYCODE_DPAD_LEFT) col--;
+            else if (code == KeyEvent.KEYCODE_DPAD_RIGHT) col++;
+            else if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER) {
+                if (e.getRepeatCount() == 0) okDown = true;
+                return true;
+            } else return super.onKeyDown(code, e);
+            state.row = row;
+            state.col = Math.max(0, Math.min(col, Ui.columns(state, row) - 1));
+            invalidate();
+            return true;
+        }
+
+        @Override public boolean onKeyUp(int code, KeyEvent e) {
+            if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER) {
+                if (okDown) press();
+                okDown = false;
+                return true;
+            }
+            return super.onKeyUp(code, e);
+        }
+
+        private void fill(int color) {
+            paint.reset();
+            paint.setAntiAlias(true);
+            paint.setColor(color);
+        }
+
+        @Override public void rect(float x, float y, float w, float h, float r, int color) {
+            fill(color);
+            canvas.drawRoundRect(new RectF(x, y, x + w, y + h), r, r, paint);
+        }
+
+        @Override public void stroke(float x, float y, float w, float h, float r, int color, float width, boolean dashed) {
+            fill(color);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(width);
+            if (dashed) paint.setPathEffect(new DashPathEffect(new float[] {5, 4}, 0));
+            Path p = new Path();
+            p.addRoundRect(new RectF(x, y, x + w, y + h), r, r, Path.Direction.CW);
+            canvas.drawPath(p, paint);
+        }
+
+        @Override public void circle(float cx, float cy, float r, int color) {
+            fill(color);
+            canvas.drawCircle(cx, cy, r, paint);
+        }
+
+        @Override public void line(float x1, float y1, float x2, float y2, int color, float width) {
+            fill(color);
+            paint.setStrokeWidth(width);
+            canvas.drawLine(x1, y1, x2, y2, paint);
+        }
+
+        @Override public void text(String s, float x, float y, float size, int font, int color) {
+            fill(color);
+            paint.setTextSize(size);
+            paint.setTypeface(fonts[font]);
+            canvas.drawText(s, x, y, paint);
+        }
+
+        @Override public float measure(String s, float size, int font) {
+            paint.setTextSize(size);
+            paint.setTypeface(fonts[font]);
+            return paint.measureText(s);
+        }
+
+        @Override public void icon(String pkg, float x, float y, float size) {
+            Drawable d = icons.get(pkg);
+            if (d == null) try {
+                d = getPackageManager().getApplicationIcon(pkg);
+                ColorMatrix grey = new ColorMatrix();
+                grey.setSaturation(0);
+                d.setColorFilter(new ColorMatrixColorFilter(grey));
+                icons.put(pkg, d);
+            } catch (Exception e) {
+                return;
+            }
+            d.setBounds((int) x, (int) y, (int) (x + size), (int) (y + size));
+            d.draw(canvas);
+        }
+    }
+}
