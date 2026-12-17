@@ -9,6 +9,7 @@ import android.app.AlertDialog;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
+import android.content.pm.ApplicationInfo;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
@@ -31,6 +32,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.SystemClock;
 import android.provider.Settings;
+import android.util.DisplayMetrics;
 import android.view.KeyEvent;
 import android.view.View;
 import org.json.JSONObject;
@@ -619,11 +621,24 @@ public class MainActivity extends Activity {
             canvas.drawBitmap(b, null, new RectF(left, top, left + w, top + h), paint);
         }
 
+        /** El icono en su mayor resolución, no en la que corresponde a la densidad del TV. */
+        @SuppressWarnings("deprecation")
+        private Drawable icon(ApplicationInfo app) throws Exception {
+            Drawable d = null;
+            if (app.icon != 0) try {
+                d = getPackageManager().getResourcesForApplication(app)
+                        .getDrawableForDensity(app.icon, DisplayMetrics.DENSITY_XXXHIGH);
+            } catch (Exception ignored) {}
+            if (d == null) d = getPackageManager().getApplicationIcon(app);
+            d.setFilterBitmap(true);
+            return d;
+        }
+
         /** Se calcula una sola vez por app. */
         private Bitmap mono(String pkg) {
             try {
-                Drawable d = getPackageManager().getApplicationIcon(pkg);
-                int n = 160;
+                Drawable d = icon(getPackageManager().getApplicationInfo(pkg, 0));
+                int n = 384;
                 Bitmap full = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888);
                 d.setBounds(0, 0, n, n);
                 d.draw(new Canvas(full));
@@ -632,7 +647,10 @@ public class MainActivity extends Activity {
                 Mono m = Mono.from(px, n, n);
                 if (m == null) return null;
                 shapes.put(pkg, m);
-                return Bitmap.createBitmap(m.pixels, m.width, m.height, Bitmap.Config.ARGB_8888);
+                Bitmap shape = Bitmap.createBitmap(m.pixels, m.width, m.height, Bitmap.Config.ARGB_8888);
+                // Al reducirlo en pantalla, los niveles intermedios evitan los dientes de sierra.
+                shape.setHasMipMap(true);
+                return shape;
             } catch (Exception e) {
                 return null;
             }

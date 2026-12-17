@@ -44,16 +44,20 @@ public final class Mono {
             }
         }
         int threshold = Math.max(40, otsu(histogram, opaque));
+        boolean disc = Math.max(br, Math.max(bg, bb)) - Math.min(br, Math.min(bg, bb)) > 80 && round(argb, w, h);
         int[] alpha = new int[w * h];
         int solid = 0;
         for (int i = 0; i < w * h; i++) {
-            float t = Math.max(0, Math.min(1, (dist[i] - threshold + 16) / 32f));
-            alpha[i] = (int) (t * (argb[i] >>> 24));
+            float t = Math.max(0, Math.min(1, (dist[i] - threshold * 0.4f) / (threshold * 1.2f)));
+            // Un disco de color conserva el círculo y se le recortan los detalles.
+            alpha[i] = (int) ((disc ? 1 - t : t) * (argb[i] >>> 24));
             if (alpha[i] >= 128) solid++;
         }
         // Icono de un solo color sobre transparente: la figura es su propia silueta.
         if (solid < opaque * 0.03f)
             for (int i = 0; i < w * h; i++) alpha[i] = argb[i] >>> 24;
+
+        clearCorners(argb, alpha, w, h);
 
         int left = w, top = h, right = -1, bottom = -1;
         for (int y = 0; y < h; y++)
@@ -74,10 +78,60 @@ public final class Mono {
 
     /** Está cerca del borde exterior del icono (de la imagen o de la zona transparente). */
     private static boolean edge(int[] argb, int w, int h, int x, int y) {
-        int d = 3;
+        int d = Math.max(3, w / 60);
         return x < d || y < d || x >= w - d || y >= h - d
                 || (argb[y * w + x - d] >>> 24) < 40 || (argb[y * w + x + d] >>> 24) < 40
                 || (argb[(y - d) * w + x] >>> 24) < 40 || (argb[(y + d) * w + x] >>> 24) < 40;
+    }
+
+    /** La parte opaca es un círculo: cuadrada y con un 78 % de su caja cubierta. */
+    private static boolean round(int[] argb, int w, int h) {
+        int left = w, top = h, right = -1, bottom = -1, n = 0;
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+                if ((argb[y * w + x] >>> 24) >= 128) {
+                    n++;
+                    left = Math.min(left, x);
+                    right = Math.max(right, x);
+                    top = Math.min(top, y);
+                    bottom = Math.max(bottom, y);
+                }
+        if (right < 0) return false;
+        float cw = right - left + 1, ch = bottom - top + 1, cover = n / (cw * ch);
+        return cw / ch > 0.95f && cw / ch < 1.05f && cover > 0.75f && cover < 0.82f;
+    }
+
+    /** Quita los restos del fondo que quedan sueltos en las esquinas (brillos, bordes). */
+    private static void clearCorners(int[] argb, int[] alpha, int w, int h) {
+        int total = 0, near = Math.max(4, w / 16);
+        for (int a : alpha) if (a > 40) total++;
+        boolean[] seen = new boolean[w * h];
+        int[] queue = new int[w * h];
+        for (int start = 0; start < w * h; start++) {
+            if (seen[start] || alpha[start] <= 40) continue;
+            int size = 0, end = 0;
+            long sumX = 0, sumY = 0;
+            boolean atEdge = false;
+            queue[end++] = start;
+            seen[start] = true;
+            while (size < end) {
+                int i = queue[size++], x = i % w, y = i / w;
+                sumX += x;
+                sumY += y;
+                atEdge |= x < near || y < near || x >= w - near || y >= h - near
+                        || (argb[i - near] >>> 24) < 40 || (argb[i + near] >>> 24) < 40
+                        || (argb[i - near * w] >>> 24) < 40 || (argb[i + near * w] >>> 24) < 40;
+                int[] next = {x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, y > 0 ? i - w : -1, y < h - 1 ? i + w : -1};
+                for (int j : next)
+                    if (j >= 0 && !seen[j] && alpha[j] > 40) {
+                        seen[j] = true;
+                        queue[end++] = j;
+                    }
+            }
+            boolean corner = Math.abs(sumX / size - w / 2) > w / 4 && Math.abs(sumY / size - h / 2) > h / 4;
+            if (atEdge && corner && size < total / 4)
+                for (int k = 0; k < size; k++) alpha[queue[k]] = 0;
+        }
     }
 
     private static int otsu(int[] histogram, int total) {
