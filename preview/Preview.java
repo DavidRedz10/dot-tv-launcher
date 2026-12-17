@@ -63,6 +63,7 @@ public class Preview implements G {
                 {"D+", "Disney+"}, {"MX", "Max"}, {"TW", "Twitch"}};
         for (String[] a : apps) { p.initials.put(a[0], a[0]); s.apps.add(a[0]); s.labels.add(a[1]); }
         s.inputs.add("HDMI 1"); s.inputs.add("HDMI 2"); s.inputs.add("HDMI 3");
+        s.inputNames.add(""); s.inputNames.add(""); s.inputNames.add("Nintendo");
         s.timer = "Apagar";
         Ui.draw(p, s);
         ImageIO.write(img, "png", new File("preview/vista-previa.png"));

@@ -31,6 +31,12 @@ import android.content.IntentFilter;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.SystemClock;
+import android.text.InputFilter;
+import android.text.InputType;
+import android.view.ContextThemeWrapper;
+import android.view.inputmethod.EditorInfo;
+import android.widget.EditText;
+import android.widget.TextView;
 import android.provider.Settings;
 import android.util.DisplayMetrics;
 import android.view.KeyEvent;
@@ -262,6 +268,7 @@ public class MainActivity extends Activity {
     private void loadInputs() {
         inputIds.clear();
         state.inputs.clear();
+        state.inputNames.clear();
         TvInputManager tim = (TvInputManager) getSystemService(TV_INPUT_SERVICE);
         if (tim != null) {
             List<TvInputInfo> all = new ArrayList<TvInputInfo>(tim.getTvInputList());
@@ -275,6 +282,7 @@ public class MainActivity extends Activity {
                 CharSequence name = in.loadLabel(this);
                 inputIds.add(in.getId());
                 state.inputs.add(name == null ? "HDMI " + inputIds.size() : name.toString());
+                state.inputNames.add(prefs().getString("input_" + in.getId(), ""));
             }
         }
         if (state.row == 2 && state.inputs.isEmpty()) state.row = 1;
@@ -294,6 +302,50 @@ public class MainActivity extends Activity {
     private void reloadInputs() {
         loadInputs();
         screen.invalidate();
+    }
+
+    /** Mantener OK sobre una entrada: ponerle nombre. Si se deja vacío, se quita. */
+    private void renameInput(final int index) {
+        final String id = inputIds.get(index);
+        final EditText field = new EditText(new ContextThemeWrapper(this, dialogTheme()));
+        field.setSingleLine(true);
+        field.setImeOptions(EditorInfo.IME_ACTION_DONE);
+        field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
+        field.setFilters(new InputFilter[] {new InputFilter.LengthFilter(16)});
+        field.setHint("Ej: Nintendo");
+        field.setText(prefs().getString("input_" + id, ""));
+        field.setSelection(field.length());
+        final Runnable save = new Runnable() {
+            @Override public void run() {
+                prefs().edit().putString("input_" + id, field.getText().toString().trim()).apply();
+                reloadInputs();
+            }
+        };
+        final AlertDialog dialog = new AlertDialog.Builder(this, dialogTheme())
+                .setTitle("Nombre para " + state.inputs.get(index))
+                .setView(field)
+                .setPositiveButton("Guardar", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int which) {
+                        save.run();
+                    }
+                })
+                .setNegativeButton("Cancelar", null)
+                .create();
+        // El "Listo" del teclado también guarda.
+        field.setOnEditorActionListener(new TextView.OnEditorActionListener() {
+            @Override public boolean onEditorAction(TextView v, int action, KeyEvent e) {
+                if (action != EditorInfo.IME_ACTION_DONE) return false;
+                save.run();
+                dialog.dismiss();
+                return true;
+            }
+        });
+        dialog.show();
+    }
+
+    private int dialogTheme() {
+        return state.light ? android.R.style.Theme_Material_Light_Dialog_Alert
+                : android.R.style.Theme_Material_Dialog_Alert;
     }
 
     /** Cambia a una entrada. Prueba las apps de TV conocidas y, si no, la que elija el sistema. */
@@ -501,8 +553,7 @@ public class MainActivity extends Activity {
             names[i] = label(all.get(i));
             checked[i] = picked.contains(all.get(i));
         }
-        new AlertDialog.Builder(this, state.light
-                ? android.R.style.Theme_Material_Light_Dialog_Alert : android.R.style.Theme_Material_Dialog_Alert)
+        new AlertDialog.Builder(this, dialogTheme())
                 .setTitle("Apps en la pantalla (máximo " + Ui.MAX_APPS + ")")
                 .setMultiChoiceItems(names, checked, new DialogInterface.OnMultiChoiceClickListener() {
                     @Override public void onClick(DialogInterface d, int which, boolean on) {
@@ -692,7 +743,10 @@ public class MainActivity extends Activity {
 
         @Override public boolean onKeyUp(int code, KeyEvent e) {
             if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER) {
-                if (okDown) press();
+                // En una entrada, mantener OK y soltar abre el cuadro para ponerle nombre.
+                if (okDown && state.row == 2 && state.col < inputIds.size()
+                        && e.getEventTime() - e.getDownTime() >= 500) renameInput(state.col);
+                else if (okDown) press();
                 okDown = false;
                 return true;
             }

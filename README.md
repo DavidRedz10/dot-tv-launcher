@@ -68,6 +68,8 @@ La IP de mi TV es <IP_DEL_TV>. Averigua tú la marca, el modelo y la versión de
 
 - Todavía no está probado en un televisor real.
 - Apagar apps del sistema puede dejar un TV sin arrancar. Úsalo bajo tu propio riesgo.
+- Para ponerle nombre a una entrada HDMI (por ejemplo "Nintendo"), mantén OK sobre ella y suelta.
+  Si borras el texto, se quita.
 - Las entradas HDMI aparecen solo en televisores, no en cajas como Chromecast. Si una no abre, usa el
   botón de entrada del control.
 - En Google TV, deja activa su pantalla de inicio original.

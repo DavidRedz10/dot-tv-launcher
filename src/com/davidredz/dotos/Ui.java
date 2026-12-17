@@ -42,6 +42,8 @@ public final class Ui {
         public boolean moving;
         /** Nombres de las entradas del TV; vacía en un Chromecast u otra caja. */
         public List<String> inputs = new ArrayList<String>();
+        /** Nombre que le puso el usuario a cada entrada, en el mismo orden; "" si no tiene. */
+        public List<String> inputNames = new ArrayList<String>();
         public boolean light;
         /** Barras de señal Wi-Fi (1 a 4); 0 si no hay Wi-Fi. */
         public int wifiBars;
@@ -133,12 +135,18 @@ public final class Ui {
     private static void inputs(G g, State s) {
         float x = 68;
         for (int i = 0; i < s.inputs.size(); i++) {
-            String name = fit(g, s.inputs.get(i), 19, G.SANS, 78);
-            float w = Math.min(146, g.measure(name, 19, G.SANS) + 76);
+            String own = i < s.inputNames.size() ? s.inputNames.get(i) : "";
+            // Con nombre propio van dos líneas: la entrada arriba y el nombre debajo.
+            boolean two = own.length() > 0;
+            float size = two ? 16 : 19;
+            String name = fit(g, s.inputs.get(i), size, G.SANS, 78);
+            own = fit(g, own, 14, G.SANS, 78);
+            float w = Math.min(146, Math.max(g.measure(name, size, G.SANS), g.measure(own, 14, G.SANS)) + 76);
             boolean f = s.row == 2 && s.col == i;
             g.rect(x, 654, w, 64, 22, f ? FG : CARD);
             port(g, x + 18, 678, f ? BG : FG);
-            g.text(name, x + 58, 693, 19, G.SANS, f ? BG : FG);
+            g.text(name, x + 58, two ? 682 : 693, size, G.SANS, f ? BG : FG);
+            if (two) g.text(own, x + 58, 704, 14, G.SANS, f ? BG : GREY);
             x += w + 10;
         }
     }
