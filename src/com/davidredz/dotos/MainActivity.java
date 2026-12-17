@@ -608,18 +608,22 @@ public class MainActivity extends Activity {
         }
 
         @Override public void icon(String pkg, float x, float y, float size, int color) {
+            float screen = Math.min(getWidth() / (float) Ui.WIDTH, getHeight() / (float) Ui.HEIGHT);
             Bitmap b = icons.get(pkg);
             if (b == null) {
                 if (icons.containsKey(pkg)) return;
-                // Al tamaño real en pantalla, para que los puntos queden nítidos.
-                b = matrix(pkg, Math.round(size * Math.min(getWidth() / (float) Ui.WIDTH, getHeight() / (float) Ui.HEIGHT)));
+                // Cada punto ocupa un número entero de píxeles, para que todos salgan iguales.
+                b = matrix(pkg, DOTS * Math.max(1, Math.round(size * screen / DOTS)));
                 icons.put(pkg, b);
                 if (b == null) return;
             }
             fill(0xFFFFFFFF);
-            paint.setFilterBitmap(true);
             paint.setColorFilter(new PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN));
-            canvas.drawBitmap(b, null, new RectF(x, y, x + size, y + size), paint);
+            // Centrado y sin reescalar: un píxel del dibujo es un píxel de la pantalla.
+            float side = b.getWidth() / screen;
+            float left = Math.round((x + (size - side) / 2) * screen) / screen;
+            float top = Math.round((y + (size - side) / 2) * screen) / screen;
+            canvas.drawBitmap(b, null, new RectF(left, top, left + side, top + side), paint);
         }
 
         /** La figura de la app en 44 x 44 puntos. Se dibuja una sola vez por app. */
@@ -634,7 +638,7 @@ public class MainActivity extends Activity {
             dot.setColor(0xFFFFFFFF);
             float cell = px / (float) DOTS;
             for (int i = 0; i < on.length; i++)
-                if (on[i]) c.drawCircle((i % DOTS + 0.5f) * cell, (i / DOTS + 0.5f) * cell, cell * 0.47f, dot);
+                if (on[i]) c.drawCircle((i % DOTS + 0.5f) * cell, (i / DOTS + 0.5f) * cell, cell * 0.45f, dot);
             return out;
         }
 
