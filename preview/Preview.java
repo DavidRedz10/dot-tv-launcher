@@ -28,6 +28,10 @@ public class Preview implements G {
         g.draw(box(x, y, w, h, r));
     }
     public void circle(float cx, float cy, float r, int color) { c(color); g.fill(new Ellipse2D.Float(cx - r, cy - r, 2 * r, 2 * r)); }
+    public void grid(float x0, float y0, float step, float r, int color) {
+        for (float x = x0; x < Ui.WIDTH; x += step)
+            for (float y = y0; y < Ui.HEIGHT; y += step) circle(x, y, r, color);
+    }
     public void line(float a, float b, float d, float e, int color, float width) {
         c(color); g.setStroke(new BasicStroke(width)); g.draw(new Line2D.Float(a, b, d, e));
     }

@@ -18,6 +18,11 @@ public final class Mono {
         this.height = height;
     }
 
+    /** Una figura ya calculada, leída de disco. */
+    public static Mono of(int[] pixels, int width, int height) {
+        return new Mono(pixels, width, height);
+    }
+
     /** argb sin premultiplicar. Devuelve blanco con transparencia, recortado a la figura; null si está vacío. */
     public static Mono from(int[] argb, int w, int h) {
         return from(argb, w, h, true);

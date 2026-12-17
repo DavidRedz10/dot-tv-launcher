@@ -45,12 +45,20 @@ import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.net.URL;
 import java.util.*;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.io.FileOutputStream;
 
 public class MainActivity extends Activity {
     private final Ui.State state = new Ui.State();
     private final Handler handler = new Handler();
     private final Map<String, Bitmap> icons = new HashMap<String, Bitmap>();
     private static final int DOTS = 44;
+    private final Set<String> pending = new HashSet<String>();
+    private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    /** Sube cuando se vacían los iconos, para descartar los que aún se estaban preparando. */
+    private int generation;
+    private final RectF box = new RectF();
     private Screen screen;
     private final List<String> inputIds = new ArrayList<String>();
     private long lastWeather;
@@ -97,6 +105,8 @@ public class MainActivity extends Activity {
         lastWeather = 0;
         // Por si cambió el estilo de los iconos.
         icons.clear();
+        pending.clear();
+        generation++;
     }
 
     private SharedPreferences prefs() {
@@ -106,11 +116,19 @@ public class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         loadApps();
+        loadInputs();
+        TvInputManager tim = (TvInputManager) getSystemService(TV_INPUT_SERVICE);
+        if (tim != null) tim.registerCallback(inputChanges, handler);
         handler.post(tick);
         watchMusic();
         registerReceiver(signal, new IntentFilter(WifiManager.RSSI_CHANGED_ACTION));
         HomeButton.onHomeResumed(this);
         HomeButton.onHomeOk(this);
+    }
+
+    @Override protected void onDestroy() {
+        super.onDestroy();
+        worker.shutdown();
     }
 
     @Override protected void onPause() {
@@ -119,6 +137,8 @@ public class MainActivity extends Activity {
         handler.removeCallbacks(tick);
         unwatchMusic();
         unregisterReceiver(signal);
+        TvInputManager tim = (TvInputManager) getSystemService(TV_INPUT_SERVICE);
+        if (tim != null) tim.unregisterCallback(inputChanges);
     }
 
     private Intent launchIntent(String pkg) {
@@ -182,7 +202,6 @@ public class MainActivity extends Activity {
                 : n.getType() == ConnectivityManager.TYPE_WIFI ? "Wi-Fi" : "Ethernet";
 
         wifi();
-        loadInputs();
         network();
         screen.invalidate();
     }
@@ -262,6 +281,21 @@ public class MainActivity extends Activity {
         state.col = Math.max(0, Math.min(state.col, Ui.columns(state, state.row) - 1));
     }
 
+    private final TvInputManager.TvInputCallback inputChanges = new TvInputManager.TvInputCallback() {
+        @Override public void onInputAdded(String id) {
+            reloadInputs();
+        }
+
+        @Override public void onInputRemoved(String id) {
+            reloadInputs();
+        }
+    };
+
+    private void reloadInputs() {
+        loadInputs();
+        screen.invalidate();
+    }
+
     /** Cambia a una entrada. Prueba las apps de TV conocidas y, si no, la que elija el sistema. */
     private void openInput(String id) {
         Intent view = new Intent(Intent.ACTION_VIEW, TvContract.buildChannelUriForPassthroughInput(id));
@@ -316,15 +350,34 @@ public class MainActivity extends Activity {
         state.track = title == null || title.length() == 0 ? null : title.toString();
         CharSequence artist = state.track == null ? null : data.getText(MediaMetadata.METADATA_KEY_ARTIST);
         state.artist = artist == null ? "" : artist.toString();
-        cover = null;
+        Bitmap art = null;
         if (state.track != null) {
-            cover = data.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART);
-            if (cover == null) cover = data.getBitmap(MediaMetadata.METADATA_KEY_ART);
+            art = data.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART);
+            if (art == null) art = data.getBitmap(MediaMetadata.METADATA_KEY_ART);
         }
+        cover = art == null ? null : thumbnail(art);
+        playback(now);
+    }
+
+    private void playback(PlaybackState now) {
         state.playing = now != null && (now.getState() == PlaybackState.STATE_PLAYING
                 || now.getState() == PlaybackState.STATE_BUFFERING);
         state.col = Math.max(0, Math.min(state.col, Ui.columns(state, state.row) - 1));
         screen.invalidate();
+    }
+
+    /** La carátula en gris y al tamaño con que se ve, para no guardar la original. */
+    private Bitmap thumbnail(Bitmap art) {
+        DisplayMetrics m = getResources().getDisplayMetrics();
+        int side = Math.max(1, Math.round(72 * Math.min(m.widthPixels / (float) Ui.WIDTH,
+                m.heightPixels / (float) Ui.HEIGHT)));
+        Bitmap out = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888);
+        Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
+        ColorMatrix grey = new ColorMatrix();
+        grey.setSaturation(0);
+        paint.setColorFilter(new ColorMatrixColorFilter(grey));
+        new Canvas(out).drawBitmap(art, null, new Rect(0, 0, side, side), paint);
+        return out;
     }
 
     private final MediaController.Callback changes = new MediaController.Callback() {
@@ -333,7 +386,7 @@ public class MainActivity extends Activity {
         }
 
         @Override public void onPlaybackStateChanged(PlaybackState s) {
-            music();
+            playback(s);
         }
 
         @Override public void onSessionDestroyed() {
@@ -482,6 +535,97 @@ public class MainActivity extends Activity {
         return super.onKeyUp(code, ev);
     }
 
+    private static Bitmap bitmap(Mono m) {
+        return Bitmap.createBitmap(m.pixels, m.width, m.height, Bitmap.Config.ARGB_8888);
+    }
+
+    /**
+     * La figura de una app, guardada en disco para calcularla una sola vez. Se vuelve a calcular si se
+     * actualiza la app, Everything OS o el dibujo propio.
+     */
+    private Mono mono(String pkg) {
+        File dir = new File(getCacheDir(), "figuras");
+        File saved = new File(dir, pkg + "@" + stamp(pkg) + ".png");
+        Bitmap b = BitmapFactory.decodeFile(saved.getPath());
+        if (b != null) {
+            int[] px = new int[b.getWidth() * b.getHeight()];
+            b.getPixels(px, 0, b.getWidth(), 0, 0, b.getWidth(), b.getHeight());
+            return Mono.of(px, b.getWidth(), b.getHeight());
+        }
+        Mono m = custom(pkg);
+        if (m == null) m = shape(pkg);
+        if (m == null) return null;
+        dir.mkdirs();
+        File[] old = dir.listFiles();
+        if (old != null) for (File f : old)
+            if (f.getName().startsWith(pkg + "@")) f.delete();
+        // Se escribe aparte y se renombra, para no dejar un archivo a medias.
+        File half = new File(dir, pkg + "@.tmp");
+        try {
+            FileOutputStream out = new FileOutputStream(half);
+            try {
+                bitmap(m).compress(Bitmap.CompressFormat.PNG, 100, out);
+            } finally {
+                out.close();
+            }
+            half.renameTo(saved);
+        } catch (Exception ignored) {}
+        return m;
+    }
+
+    /** Cambia cuando hay que volver a calcular la figura. */
+    private String stamp(String pkg) {
+        PackageManager pm = getPackageManager();
+        long app = 0, own = 0;
+        try {
+            app = pm.getPackageInfo(pkg, 0).lastUpdateTime;
+            own = pm.getPackageInfo(getPackageName(), 0).lastUpdateTime;
+        } catch (Exception ignored) {}
+        File dir = getExternalFilesDir("icons");
+        return app + "-" + own + "-" + (dir == null ? 0 : new File(dir, pkg + ".png").lastModified());
+    }
+
+    /** Dibujo propio: Android/data/com.davidredz.dotos/files/icons/<paquete>.png */
+    private Mono custom(String pkg) {
+        File dir = getExternalFilesDir("icons");
+        if (dir == null) return null;
+        Bitmap image = BitmapFactory.decodeFile(new File(dir, pkg + ".png").getPath());
+        if (image == null) return null;
+        float k = Math.min(1f, 512f / Math.max(image.getWidth(), image.getHeight()));
+        int w = Math.max(16, Math.round(image.getWidth() * k)), h = Math.max(16, Math.round(image.getHeight() * k));
+        int[] px = new int[w * h];
+        Bitmap.createScaledBitmap(image, w, h, true).getPixels(px, 0, w, 0, 0, w, h);
+        return Mono.from(px, w, h, false);
+    }
+
+    private Mono shape(String pkg) {
+        try {
+            Drawable d = icon(getPackageManager().getApplicationInfo(pkg, 0));
+            int n = 384;
+            Bitmap full = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888);
+            d.setBounds(0, 0, n, n);
+            d.draw(new Canvas(full));
+            int[] px = new int[n * n];
+            full.getPixels(px, 0, n, 0, 0, n, n);
+            return Mono.from(px, n, n);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** El icono en su mayor resolución, no en la que corresponde a la densidad del TV. */
+    @SuppressWarnings("deprecation")
+    private Drawable icon(ApplicationInfo app) throws Exception {
+        Drawable d = null;
+        if (app.icon != 0) try {
+            d = getPackageManager().getResourcesForApplication(app)
+                    .getDrawableForDensity(app.icon, DisplayMetrics.DENSITY_XXXHIGH);
+        } catch (Exception ignored) {}
+        if (d == null) d = getPackageManager().getApplicationIcon(app);
+        d.setFilterBitmap(true);
+        return d;
+    }
+
     private final class Screen extends View implements G {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Typeface[] fonts;
@@ -555,6 +699,11 @@ public class MainActivity extends Activity {
             return super.onKeyUp(code, e);
         }
 
+        private RectF box(float x, float y, float w, float h) {
+            box.set(x, y, x + w, y + h);
+            return box;
+        }
+
         private void fill(int color) {
             paint.reset();
             paint.setAntiAlias(true);
@@ -563,7 +712,7 @@ public class MainActivity extends Activity {
 
         @Override public void rect(float x, float y, float w, float h, float r, int color) {
             fill(color);
-            canvas.drawRoundRect(new RectF(x, y, x + w, y + h), r, r, paint);
+            canvas.drawRoundRect(box(x, y, w, h), r, r, paint);
         }
 
         @Override public void stroke(float x, float y, float w, float h, float r, int color, float width, boolean dashed) {
@@ -572,13 +721,30 @@ public class MainActivity extends Activity {
             paint.setStrokeWidth(width);
             if (dashed) paint.setPathEffect(new DashPathEffect(new float[] {5, 4}, 0));
             Path p = new Path();
-            p.addRoundRect(new RectF(x, y, x + w, y + h), r, r, Path.Direction.CW);
+            p.addRoundRect(box(x, y, w, h), r, r, Path.Direction.CW);
             canvas.drawPath(p, paint);
         }
 
         @Override public void circle(float cx, float cy, float r, int color) {
             fill(color);
             canvas.drawCircle(cx, cy, r, paint);
+        }
+
+        private float[] points;
+
+        @Override public void grid(float x0, float y0, float step, float r, int color) {
+            if (points == null) {
+                int cols = (int) Math.ceil((Ui.WIDTH - x0) / step), rows = (int) Math.ceil((Ui.HEIGHT - y0) / step);
+                points = new float[cols * rows * 2];
+                for (int i = 0; i < cols * rows; i++) {
+                    points[i * 2] = x0 + i % cols * step;
+                    points[i * 2 + 1] = y0 + i / cols * step;
+                }
+            }
+            fill(color);
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setStrokeWidth(2 * r);
+            canvas.drawPoints(points, paint);
         }
 
         @Override public void line(float x1, float y1, float x2, float y2, int color, float width) {
@@ -604,10 +770,7 @@ public class MainActivity extends Activity {
             if (cover == null) return;
             fill(0xFFFFFFFF);
             paint.setFilterBitmap(true);
-            ColorMatrix grey = new ColorMatrix();
-            grey.setSaturation(0);
-            paint.setColorFilter(new ColorMatrixColorFilter(grey));
-            canvas.drawBitmap(cover, null, new RectF(x, y, x + size, y + size), paint);
+            canvas.drawBitmap(cover, null, box(x, y, size, size), paint);
         }
 
         @Override public void icon(String pkg, float x, float y, float size, int color) {
@@ -616,38 +779,22 @@ public class MainActivity extends Activity {
                 smooth(pkg, x, y, size, color);
                 return;
             }
-            Bitmap b = icons.get(pkg);
-            if (b == null) {
-                if (icons.containsKey(pkg)) return;
-                // Cada punto ocupa un número entero de píxeles, para que todos salgan iguales.
-                b = matrix(pkg, DOTS * Math.max(1, Math.round(size * screen / DOTS)));
-                icons.put(pkg, b);
-                if (b == null) return;
-            }
+            // Cada punto ocupa un número entero de píxeles, para que todos salgan iguales.
+            Bitmap b = prepared(pkg, DOTS * Math.max(1, Math.round(size * screen / DOTS)));
+            if (b == null) return;
             fill(0xFFFFFFFF);
             paint.setColorFilter(new PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN));
             // Centrado y sin reescalar: un píxel del dibujo es un píxel de la pantalla.
             float side = b.getWidth() / screen;
             float left = Math.round((x + (size - side) / 2) * screen) / screen;
             float top = Math.round((y + (size - side) / 2) * screen) / screen;
-            canvas.drawBitmap(b, null, new RectF(left, top, left + side, top + side), paint);
+            canvas.drawBitmap(b, null, box(left, top, side, side), paint);
         }
 
         /** Figura lisa de un solo color, el estilo por defecto. */
         private void smooth(String pkg, float x, float y, float size, int color) {
-            Bitmap b = icons.get(pkg);
-            if (b == null) {
-                if (icons.containsKey(pkg)) return;
-                Mono m = custom(pkg);
-                if (m == null) m = shape(pkg);
-                if (m != null) {
-                    b = Bitmap.createBitmap(m.pixels, m.width, m.height, Bitmap.Config.ARGB_8888);
-                    // Al reducirlo en pantalla, los niveles intermedios evitan los dientes de sierra.
-                    b.setHasMipMap(true);
-                }
-                icons.put(pkg, b);
-                if (b == null) return;
-            }
+            Bitmap b = prepared(pkg, 0);
+            if (b == null) return;
             // Figuras anchas y cuadradas pesan parecido dentro de la tarjeta.
             float side = size * 0.68f;
             float k = (float) Math.min(Math.min(side * 1.2f / b.getWidth(), side / b.getHeight()),
@@ -657,14 +804,46 @@ public class MainActivity extends Activity {
             fill(0xFFFFFFFF);
             paint.setFilterBitmap(true);
             paint.setColorFilter(new PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN));
-            canvas.drawBitmap(b, null, new RectF(left, top, left + w, top + h), paint);
+            canvas.drawBitmap(b, null, box(left, top, w, h), paint);
+        }
+
+        /**
+         * El icono listo para dibujar; px mayor que 0 lo pide en matriz de puntos.
+         * Devuelve null mientras se prepara en segundo plano.
+         */
+        private Bitmap prepared(final String pkg, final int px) {
+            Bitmap b = icons.get(pkg);
+            if (b != null || icons.containsKey(pkg) || !pending.add(pkg)) return b;
+            final int asked = generation;
+            worker.execute(new Runnable() {
+                @Override public void run() {
+                    Bitmap made = null;
+                    try {
+                        Mono m = mono(pkg);
+                        if (m != null && px > 0) made = matrix(m, px);
+                        else if (m != null) {
+                            made = bitmap(m);
+                            // Al reducirlo en pantalla, los niveles intermedios evitan los dientes de sierra.
+                            made.setHasMipMap(true);
+                        }
+                    } catch (RuntimeException ignored) {}
+                    final Bitmap result = made;
+                    handler.post(new Runnable() {
+                        @Override public void run() {
+                            if (asked != generation) return;
+                            pending.remove(pkg);
+                            icons.put(pkg, result);
+                            invalidate();
+                        }
+                    });
+                }
+            });
+            return null;
         }
 
         /** La figura de la app en 44 x 44 puntos. Se dibuja una sola vez por app. */
-        private Bitmap matrix(String pkg, int px) {
-            Mono m = custom(pkg);
-            if (m == null) m = shape(pkg);
-            if (m == null || px < DOTS) return null;
+        private Bitmap matrix(Mono m, int px) {
+            if (px < DOTS) return null;
             boolean[] on = m.dots(DOTS);
             Bitmap out = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888);
             Canvas c = new Canvas(out);
@@ -675,48 +854,5 @@ public class MainActivity extends Activity {
                 if (on[i]) c.drawCircle((i % DOTS + 0.5f) * cell, (i / DOTS + 0.5f) * cell, cell * 0.45f, dot);
             return out;
         }
-
-        /** Dibujo propio: Android/data/com.davidredz.dotos/files/icons/<paquete>.png */
-        private Mono custom(String pkg) {
-            File dir = getExternalFilesDir("icons");
-            if (dir == null) return null;
-            Bitmap image = BitmapFactory.decodeFile(new File(dir, pkg + ".png").getPath());
-            if (image == null) return null;
-            float k = Math.min(1f, 512f / Math.max(image.getWidth(), image.getHeight()));
-            int w = Math.max(16, Math.round(image.getWidth() * k)), h = Math.max(16, Math.round(image.getHeight() * k));
-            int[] px = new int[w * h];
-            Bitmap.createScaledBitmap(image, w, h, true).getPixels(px, 0, w, 0, 0, w, h);
-            return Mono.from(px, w, h, false);
-        }
-
-        private Mono shape(String pkg) {
-            try {
-                Drawable d = icon(getPackageManager().getApplicationInfo(pkg, 0));
-                int n = 384;
-                Bitmap full = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888);
-                d.setBounds(0, 0, n, n);
-                d.draw(new Canvas(full));
-                int[] px = new int[n * n];
-                full.getPixels(px, 0, n, 0, 0, n, n);
-                return Mono.from(px, n, n);
-            } catch (Exception e) {
-                return null;
-            }
-        }
-
-        /** El icono en su mayor resolución, no en la que corresponde a la densidad del TV. */
-        @SuppressWarnings("deprecation")
-        private Drawable icon(ApplicationInfo app) throws Exception {
-            Drawable d = null;
-            if (app.icon != 0) try {
-                d = getPackageManager().getResourcesForApplication(app)
-                        .getDrawableForDensity(app.icon, DisplayMetrics.DENSITY_XXXHIGH);
-            } catch (Exception ignored) {}
-            if (d == null) d = getPackageManager().getApplicationIcon(app);
-            d.setFilterBitmap(true);
-            return d;
-        }
-
-
     }
 }

@@ -54,8 +54,7 @@ public final class Ui {
     public static void draw(G g, State s) {
         theme(s.light);
         g.rect(0, 0, WIDTH, HEIGHT, 0, BG);
-        for (int x = 18; x < WIDTH; x += 34)
-            for (int y = 16; y < HEIGHT; y += 34) g.circle(x, y, 1.6f, DOTS);
+        g.grid(18, 16, 34, 1.6f, DOTS);
         header(g, s);
         art(g);
         clock(g, s);
