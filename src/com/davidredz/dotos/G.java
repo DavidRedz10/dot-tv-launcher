@@ -11,4 +11,6 @@ public interface G {
     float measure(String s, float size, int font);
     /** Icono de la app instalada, en blanco y negro. */
     void icon(String pkg, float x, float y, float size);
+    /** Carátula de lo que suena, en blanco y negro. No dibuja nada si no hay. */
+    void cover(float x, float y, float size);
 }

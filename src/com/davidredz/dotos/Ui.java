@@ -27,16 +27,17 @@ public final class Ui {
     /** Datos que cambian. */
     public static final class State {
         public String name = "", greeting = "Buenas noches,", time = "20:45", date = "JUEVES 17 DE DICIEMBRE", weather = "--°C",
-                network = "Sin red", ping = "-- ms", screenTime = "--", screenNote = "Falta dar permiso",
-                storage = "--", storageNote = "", ram = "--";
-        public float screenRatio, storageRatio;
+                network = "Sin red";
         public List<String> apps = new ArrayList<String>(), labels = new ArrayList<String>();
-        /** fila 0: botones de arriba; 1: entradas HDMI; 2: apps y "+"; 3: tarjetas. */
+        /** fila 0: botones de arriba; 1: entradas HDMI; 2: apps y "+"; 3: reproductor. */
         public int row = 1, col = 0;
         /** "Auto", "Claro" u "Oscuro". */
         public String themeMode = "Auto";
         /** Texto del botón de apagado; null si el TV no lo permite. */
         public String timer;
+        /** Lo que suena en Spotify; track es null si no hay nada. */
+        public String track, artist = "";
+        public boolean playing, mediaAccess = true;
         /** Se está cambiando de sitio la app enfocada. */
         public boolean moving;
         /** Nombres de las entradas del TV; vacía en un Chromecast u otra caja. */
@@ -47,7 +48,7 @@ public final class Ui {
     }
 
     public static int columns(State s, int row) {
-        return row == 0 ? (s.timer == null ? 2 : 3) : row == 1 ? s.apps.size() + 1 : row == 2 ? s.inputs.size() : 3;
+        return row == 0 ? (s.timer == null ? 2 : 3) : row == 1 ? s.apps.size() + 1 : row == 2 ? s.inputs.size() : s.track == null ? 1 : 3;
     }
 
     public static void draw(G g, State s) {
@@ -60,7 +61,7 @@ public final class Ui {
         clock(g, s);
         apps(g, s);
         inputs(g, s);
-        cards(g, s);
+        player(g, s);
     }
 
     private static void header(G g, State s) {
@@ -173,32 +174,44 @@ public final class Ui {
         }
     }
 
-    /** Estadísticas compactas en la esquina inferior derecha. */
-    private static void cards(G g, State s) {
-        card(g, s, 0, "EN PANTALLA", s.screenTime, s.screenNote, 130);
-        card(g, s, 1, "ESPACIO LIBRE", s.storage, s.storageNote, 130);
-        card(g, s, 2, "RED", s.ping, "RAM libre " + s.ram, 162);
-        ring(g, CARDS_X + 160, 682, s.screenRatio);
-        ring(g, CARDS_X + 196 + 160, 682, s.storageRatio);
-    }
-
-    private static final float CARDS_X = WIDTH - 68 - 578;
-
-    private static void card(G g, State s, int i, String head, String value, String foot, float room) {
-        float x = CARDS_X + i * 196, y = 622;
-        g.rect(x, y, 186, 96, 22, CARD);
-        if (s.row == 3 && s.col == i) g.stroke(x, y, 186, 96, 22, FG, 2.5f, false);
-        g.text(head, x + 16, y + 28, 13, G.DOT_BOLD, GREY);
-        g.text(fit(g, value, 21, G.SANS, room), x + 16, y + 59, 21, G.SANS, FG);
-        g.text(fit(g, foot, 12, G.SANS, room), x + 16, y + 80, 12, G.SANS, GREY);
-    }
-
-    /** Anillo de puntos: cuántos se encienden según la proporción. */
-    private static void ring(G g, float cx, float cy, float ratio) {
-        for (int i = 0; i < 24; i++) {
-            double a = -Math.PI / 2 + i * Math.PI / 12;
-            g.circle(cx + (float) Math.cos(a) * 15, cy + (float) Math.sin(a) * 15, 1.8f,
-                    i < Math.round(ratio * 24) ? FG : DIM);
+    /** Mini reproductor en la esquina inferior derecha. */
+    private static void player(G g, State s) {
+        float x = WIDTH - 68 - 578, y = 622;
+        boolean focus = s.row == 3, on = s.track != null;
+        g.rect(x, y, 578, 96, 22, CARD);
+        if (focus && !on) g.stroke(x, y, 578, 96, 22, FG, 2.5f, false);
+        g.rect(x + 12, y + 12, 72, 72, 14, FOCUS);
+        glyph(g, NOTE, x + 33, y + 33, 4.2f, GREY);
+        if (on) g.cover(x + 12, y + 12, 72);
+        String head = !on ? "SPOTIFY" : s.playing ? "SONANDO" : "EN PAUSA";
+        g.text(head, x + 108, y + 29, 13, G.DOT_BOLD, GREY);
+        if (on && s.playing) g.circle(x + 108 + g.measure(head, 13, G.DOT_BOLD) + 9, y + 25, 4, RED);
+        String title = on ? s.track : s.mediaAccess ? "Nada en reproducción" : "Falta el permiso";
+        String foot = on ? s.artist : s.mediaAccess ? "Pulsa OK para abrir Spotify" : "Vuelve a ejecutar install.sh";
+        float room = on ? 264 : 440;
+        g.text(fit(g, title, 21, G.SANS, room), x + 108, y + 58, 21, G.SANS, FG);
+        g.text(fit(g, foot, 14, G.SANS, room), x + 108, y + 81, 14, G.SANS, GREY);
+        if (!on) return;
+        String[][] buttons = {PREVIOUS, s.playing ? PAUSE : PLAY, NEXT};
+        for (int i = 0; i < 3; i++) {
+            float cx = x + 420 + i * 58, cy = y + 48;
+            boolean f = focus && s.col == i;
+            g.circle(cx, cy, 24, f ? FG : FOCUS);
+            String[] b = buttons[i];
+            glyph(g, b, cx - b[0].length() * 1.6f, cy - b.length * 1.6f, 3.2f, f ? BG : FG);
         }
+    }
+
+    private static final String[] NOTE = {"..###", "..#.#", "..#..", "###..", "###.."};
+    private static final String[] PLAY = {"#...", "##..", "###.", "####", "###.", "##..", "#..."};
+    private static final String[] PAUSE = {"##.##", "##.##", "##.##", "##.##", "##.##"};
+    private static final String[] NEXT = {"#...#", "##..#", "###.#", "##..#", "#...#"};
+    private static final String[] PREVIOUS = {"#...#", "#..##", "#.###", "#..##", "#...#"};
+
+    /** Icono en matriz de puntos. */
+    private static void glyph(G g, String[] rows, float x, float y, float cell, int color) {
+        for (int r = 0; r < rows.length; r++)
+            for (int c = 0; c < rows[r].length(); c++)
+                if (rows[r].charAt(c) == '#') g.rect(x + c * cell, y + r * cell, cell * 0.88f, cell * 0.88f, 0, color);
     }
 }

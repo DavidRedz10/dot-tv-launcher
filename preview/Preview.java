@@ -37,6 +37,7 @@ public class Preview implements G {
     public float measure(String s, float size, int font) {
         return (float) fonts[font].deriveFont(size).getStringBounds(s, g.getFontRenderContext()).getWidth();
     }
+    public void cover(float x, float y, float size) {}
     public void icon(String pkg, float x, float y, float size) {
         String s = initials.get(pkg);
         text(s, x + size / 2 - measure(s, 30, DOT) / 2, y + size / 2 + 11, 30, DOT, light ? 0xFF141416 : 0xFFF4F4F4);
@@ -52,9 +53,8 @@ public class Preview implements G {
         Preview p = new Preview(g);
         Ui.State s = new Ui.State();
         s.name = "David";
-        s.weather = "19°C"; s.network = "Wi-Fi"; s.wifiBars = 3; s.ping = "Ping 12 ms"; s.ram = "0.8 GB";
-        s.screenTime = "3h 45m"; s.screenNote = "Límite 4h"; s.screenRatio = 0.94f;
-        s.storage = "3.2 GB"; s.storageNote = "de 8 GB en total"; s.storageRatio = 0.6f;
+        s.weather = "19°C"; s.network = "Wi-Fi"; s.wifiBars = 3;
+        s.track = "Canción de ejemplo"; s.artist = "Artista de ejemplo"; s.playing = true;
         String[][] apps = {{"YT", "YouTube"}, {"NF", "Netflix"}, {"PV", "Prime Video"}, {"SP", "Spotify"},
                 {"D+", "Disney+"}, {"MX", "Max"}, {"TW", "Twitch"}};
         for (String[] a : apps) { p.initials.put(a[0], a[0]); s.apps.add(a[0]); s.labels.add(a[1]); }

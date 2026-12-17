@@ -1,15 +1,11 @@
 package com.davidredz.dotos;
 
 import android.app.Activity;
-import android.app.ActivityManager;
 import android.app.AlarmManager;
 import android.app.PendingIntent;
 import android.app.admin.DevicePolicyManager;
 import android.content.ComponentName;
 import android.app.AlertDialog;
-import android.app.AppOpsManager;
-import android.app.usage.UsageEvents;
-import android.app.usage.UsageStatsManager;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
@@ -20,6 +16,10 @@ import android.graphics.*;
 import android.graphics.drawable.Drawable;
 import android.net.ConnectivityManager;
 import android.net.NetworkInfo;
+import android.media.MediaMetadata;
+import android.media.session.MediaController;
+import android.media.session.MediaSessionManager;
+import android.media.session.PlaybackState;
 import android.media.tv.TvContract;
 import android.media.tv.TvInputInfo;
 import android.media.tv.TvInputManager;
@@ -28,10 +28,7 @@ import android.net.wifi.WifiManager;
 import android.content.BroadcastReceiver;
 import android.content.IntentFilter;
 import android.os.Bundle;
-import android.os.Environment;
 import android.os.Handler;
-import android.os.Process;
-import android.os.StatFs;
 import android.os.SystemClock;
 import android.provider.Settings;
 import android.view.KeyEvent;
@@ -53,6 +50,8 @@ public class MainActivity extends Activity {
     private Screen screen;
     private final List<String> inputIds = new ArrayList<String>();
     private long lastWeather;
+    private MediaController spotify;
+    private Bitmap cover;
     private boolean backHeld;
 
     private final Runnable tick = new Runnable() {
@@ -100,6 +99,7 @@ public class MainActivity extends Activity {
         super.onResume();
         loadApps();
         handler.post(tick);
+        watchMusic();
         registerReceiver(signal, new IntentFilter(WifiManager.RSSI_CHANGED_ACTION));
         HomeButton.onHomeResumed(this);
         HomeButton.onHomeOk(this);
@@ -109,6 +109,7 @@ public class MainActivity extends Activity {
         super.onPause();
         drop();
         handler.removeCallbacks(tick);
+        unwatchMusic();
         unregisterReceiver(signal);
     }
 
@@ -171,19 +172,8 @@ public class MainActivity extends Activity {
         state.network = n == null || !n.isConnected() ? "Sin red"
                 : n.getType() == ConnectivityManager.TYPE_WIFI ? "Wi-Fi" : "Ethernet";
 
-        StatFs fs = new StatFs(Environment.getDataDirectory().getPath());
-        double free = fs.getAvailableBytes() / 1e9, total = fs.getTotalBytes() / 1e9;
-        state.storage = String.format(Locale.US, "%.1f GB", free);
-        state.storageNote = String.format(Locale.US, "de %.0f GB en total", total);
-        state.storageRatio = (float) ((total - free) / total);
-
-        ActivityManager.MemoryInfo m = new ActivityManager.MemoryInfo();
-        ((ActivityManager) getSystemService(ACTIVITY_SERVICE)).getMemoryInfo(m);
-        state.ram = String.format(Locale.US, "%.1f GB", m.availMem / 1e9);
-
         wifi();
         loadInputs();
-        screenTime();
         network();
         screen.invalidate();
     }
@@ -296,56 +286,86 @@ public class MainActivity extends Activity {
         }
     };
 
-    /** Suma el tiempo de las apps en primer plano desde medianoche, sin contar este launcher. */
-    private void screenTime() {
-        AppOpsManager ops = (AppOpsManager) getSystemService(APP_OPS_SERVICE);
-        if (ops.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), getPackageName())
-                != AppOpsManager.MODE_ALLOWED) return;
-        Calendar day = Calendar.getInstance();
-        day.set(Calendar.HOUR_OF_DAY, 0);
-        day.set(Calendar.MINUTE, 0);
-        day.set(Calendar.SECOND, 0);
-        long now = System.currentTimeMillis(), total = 0, since = 0;
-        String front = null;
-        UsageEvents events = ((UsageStatsManager) getSystemService(Context.USAGE_STATS_SERVICE))
-                .queryEvents(day.getTimeInMillis(), now);
-        UsageEvents.Event e = new UsageEvents.Event();
-        while (events.getNextEvent(e)) {
-            String p = e.getPackageName();
-            if (e.getEventType() == UsageEvents.Event.MOVE_TO_FOREGROUND) {
-                if (front != null) total += e.getTimeStamp() - since;
-                front = p.equals(getPackageName()) ? null : p;
-                since = e.getTimeStamp();
-            } else if (e.getEventType() == UsageEvents.Event.MOVE_TO_BACKGROUND && p.equals(front)) {
-                total += e.getTimeStamp() - since;
-                front = null;
+    /** Se queda con la sesión de Spotify, si la hay, y escucha sus cambios. */
+    private void follow(List<MediaController> all) {
+        MediaController found = null;
+        if (all != null) for (MediaController c : all)
+            if (c.getPackageName().startsWith("com.spotify.")) {
+                found = c;
+                break;
             }
+        if (spotify != null) spotify.unregisterCallback(changes);
+        spotify = found;
+        if (spotify != null) spotify.registerCallback(changes, handler);
+        music();
+    }
+
+    private void music() {
+        MediaMetadata data = spotify == null ? null : spotify.getMetadata();
+        PlaybackState now = spotify == null ? null : spotify.getPlaybackState();
+        CharSequence title = data == null ? null : data.getText(MediaMetadata.METADATA_KEY_TITLE);
+        state.track = title == null || title.length() == 0 ? null : title.toString();
+        CharSequence artist = state.track == null ? null : data.getText(MediaMetadata.METADATA_KEY_ARTIST);
+        state.artist = artist == null ? "" : artist.toString();
+        cover = null;
+        if (state.track != null) {
+            cover = data.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART);
+            if (cover == null) cover = data.getBitmap(MediaMetadata.METADATA_KEY_ART);
         }
-        if (front != null) total += now - since;
-        long min = total / 60000;
-        state.screenTime = (min / 60) + "h " + (min % 60) + "m";
-        state.screenNote = "Límite 4h";
-        state.screenRatio = Math.min(1f, min / 240f);
+        state.playing = now != null && (now.getState() == PlaybackState.STATE_PLAYING
+                || now.getState() == PlaybackState.STATE_BUFFERING);
+        state.col = Math.max(0, Math.min(state.col, Ui.columns(state, state.row) - 1));
+        screen.invalidate();
+    }
+
+    private final MediaController.Callback changes = new MediaController.Callback() {
+        @Override public void onMetadataChanged(MediaMetadata m) {
+            music();
+        }
+
+        @Override public void onPlaybackStateChanged(PlaybackState s) {
+            music();
+        }
+
+        @Override public void onSessionDestroyed() {
+            follow(null);
+        }
+    };
+
+    private final MediaSessionManager.OnActiveSessionsChangedListener sessions =
+            new MediaSessionManager.OnActiveSessionsChangedListener() {
+                @Override public void onActiveSessionsChanged(List<MediaController> all) {
+                    follow(all);
+                }
+            };
+
+    /** Solo mientras esta pantalla está a la vista. */
+    private void watchMusic() {
+        MediaSessionManager manager = (MediaSessionManager) getSystemService(MEDIA_SESSION_SERVICE);
+        ComponentName listener = new ComponentName(this, Media.class);
+        try {
+            manager.addOnActiveSessionsChangedListener(sessions, listener, handler);
+            state.mediaAccess = true;
+            follow(manager.getActiveSessions(listener));
+        } catch (SecurityException e) {
+            state.mediaAccess = false;
+            follow(null);
+        }
+    }
+
+    private void unwatchMusic() {
+        ((MediaSessionManager) getSystemService(MEDIA_SESSION_SERVICE)).removeOnActiveSessionsChangedListener(sessions);
+        if (spotify != null) spotify.unregisterCallback(changes);
+        spotify = null;
     }
 
     private void network() {
-        final boolean weather = System.currentTimeMillis() - lastWeather > 1800000;
+        if (System.currentTimeMillis() - lastWeather <= 1800000) return;
         final String lat = prefs().getString("city_lat", "4.711"), lon = prefs().getString("city_lon", "-74.072");
         new Thread() {
             @Override public void run() {
-                String ping = "Sin conexión";
-                try {
-                    Socket s = new Socket();
-                    try {
-                        long t = System.nanoTime();
-                        s.connect(new InetSocketAddress("1.1.1.1", 443), 2000);
-                        ping = "Ping " + (System.nanoTime() - t) / 1000000 + " ms";
-                    } finally {
-                        s.close();
-                    }
-                } catch (Exception ignored) {}
                 String temp = null;
-                if (weather) try {
+                try {
                     HttpURLConnection h = (HttpURLConnection) new URL("https://api.open-meteo.com/v1/forecast?latitude="
                             + Float.parseFloat(lat) + "&longitude=" + Float.parseFloat(lon)
                             + "&current=temperature_2m").openConnection();
@@ -358,10 +378,9 @@ public class MainActivity extends Activity {
                     temp = Math.round(new JSONObject(body.toString()).getJSONObject("current")
                             .getDouble("temperature_2m")) + "°C";
                 } catch (Exception ignored) {}
-                final String p = ping, w = temp;
+                final String w = temp;
                 handler.post(new Runnable() {
                     @Override public void run() {
-                        state.ping = p;
                         if (w != null) {
                             state.weather = w;
                             lastWeather = System.currentTimeMillis();
@@ -397,9 +416,16 @@ public class MainActivity extends Activity {
         } else if (state.row == 1) {
             if (state.col == state.apps.size()) chooseApps();
             else start(launchIntent(state.apps.get(state.col)));
+        } else if (spotify == null || state.track == null) {
+            start(launchIntent("com.spotify.tv.android"));
+        } else if (state.col == 0) {
+            spotify.getTransportControls().skipToPrevious();
+        } else if (state.col == 2) {
+            spotify.getTransportControls().skipToNext();
+        } else if (state.playing) {
+            spotify.getTransportControls().pause();
         } else {
-            start(new Intent(state.col == 0 ? Settings.ACTION_USAGE_ACCESS_SETTINGS
-                    : state.col == 2 ? Settings.ACTION_WIFI_SETTINGS : Settings.ACTION_SETTINGS));
+            spotify.getTransportControls().play();
         }
     }
 
@@ -563,6 +589,16 @@ public class MainActivity extends Activity {
             paint.setTextSize(size);
             paint.setTypeface(fonts[font]);
             return paint.measureText(s);
+        }
+
+        @Override public void cover(float x, float y, float size) {
+            if (cover == null) return;
+            fill(0xFFFFFFFF);
+            paint.setFilterBitmap(true);
+            ColorMatrix grey = new ColorMatrix();
+            grey.setSaturation(0);
+            paint.setColorFilter(new ColorMatrixColorFilter(grey));
+            canvas.drawBitmap(cover, null, new RectF(x, y, x + size, y + size), paint);
         }
 
         @Override public void icon(String pkg, float x, float y, float size) {

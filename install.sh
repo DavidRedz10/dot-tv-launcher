@@ -297,8 +297,12 @@ if [ -n "$revert_apps" ] && [ -z "$home_ok" ]; then
   fi
 fi
 
-# Permiso para la tarjeta de tiempo en pantalla.
-sh_tv appops set com.davidredz.dotos GET_USAGE_STATS allow >/dev/null 2>&1 || true
+# Acceso a notificaciones: es lo que Android pide para ver qué suena en Spotify.
+if sh_tv cmd notification allow_listener com.davidredz.dotos/com.davidredz.dotos.Media >/dev/null 2>&1; then
+  echo "Mini reproductor activado."
+else
+  echo "Este TV no permitió activar el mini reproductor."
+fi
 
 # Reloj en reposo como protector de pantalla. Se guarda el anterior para undo.sh.
 SAVER=/data/local/tmp/dotos-screensaver.txt
