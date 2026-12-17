@@ -27,8 +27,9 @@ public final class Ui {
     public static void draw(G g, State s) {
         g.rect(0, 0, WIDTH, HEIGHT, 0, BG);
         for (int x = 18; x < WIDTH; x += 34)
-            for (int y = 16; y < HEIGHT; y += 34) g.circle(x, y, 1.4f, 0xFF1D1D20);
+            for (int y = 16; y < HEIGHT; y += 34) g.circle(x, y, 1.6f, 0xFF222225);
         header(g, s);
+        art(g);
         clock(g, s);
         apps(g, s);
         cards(g, s);
@@ -39,6 +40,16 @@ public final class Ui {
         g.circle(68 + g.measure("EVERYTHING OS", 19, G.DOT_BOLD) + 7, 56, 3, RED);
         String status = s.weather + "   ·   " + s.network;
         g.text(status, WIDTH - 68 - g.measure(status, 16, G.SANS), 69, 16, G.SANS, GREY);
+    }
+
+    /** Figura de puntos, solo decorativa. */
+    private static void art(G g) {
+        for (int i = 0; i < 24; i++)
+            for (int j = 0; j < 11; j++) {
+                double d = Math.hypot(i - 15, j - 5);
+                float r = (float) Math.max(0.8, 5.2 - d * 0.55);
+                g.circle(922 + i * 14, 148 + j * 14, r, d < 2.3 ? RED : 0xFF6A6A70);
+            }
     }
 
     /** La hora es la protagonista; el saludo va debajo, pequeño. */
