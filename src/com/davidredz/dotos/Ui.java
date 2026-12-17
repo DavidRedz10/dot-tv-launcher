@@ -98,13 +98,23 @@ public final class Ui {
         float x = 68;
         for (int i = 0; i < s.inputs.size(); i++) {
             String name = s.inputs.get(i);
-            float w = g.measure(name, 15, G.SANS) + 46;
+            float w = g.measure(name, 15, G.SANS) + 62;
             boolean f = s.row == 2 && s.col == i;
             g.rect(x, 524, w, 36, 18, f ? FG : CARD);
-            g.circle(x + 18, 542, 3.5f, RED);
-            g.text(name, x + 30, 547, 15, G.SANS, f ? BG : FG);
+            port(g, x + 16, 536, f ? BG : FG);
+            g.text(name, x + 46, 547, 15, G.SANS, f ? BG : FG);
             x += w + 10;
         }
+    }
+
+    /** Conector HDMI en matriz de puntos, con los contactos en rojo. */
+    private static void port(G g, float x, float y, int color) {
+        String[] rows = {"#########", "#.......#", "#.ooooo.#", "##.....##", ".#######."};
+        for (int r = 0; r < rows.length; r++)
+            for (int c = 0; c < rows[r].length(); c++) {
+                char p = rows[r].charAt(c);
+                if (p != '.') g.rect(x + c * 2.4f, y + r * 2.4f, 2.1f, 2.1f, 0, p == 'o' ? RED : color);
+            }
     }
 
     private static void apps(G g, State s) {
