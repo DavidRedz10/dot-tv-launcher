@@ -163,7 +163,7 @@ public class MainActivity extends Activity {
         state.greeting = hour >= 5 && hour < 12 ? "Buenos días," : hour >= 12 && hour < 19 ? "Buenas tardes," : "Buenas noches,";
         state.time = String.format(Locale.US, "%02d:%02d", hour, c.get(Calendar.MINUTE));
         state.date = Ui.date(c);
-        state.name = prefs().getString("name", "David");
+        state.name = prefs().getString("name", "");
         theme();
         timer();
 

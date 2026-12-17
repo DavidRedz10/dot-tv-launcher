@@ -26,7 +26,7 @@ public final class Ui {
 
     /** Datos que cambian. */
     public static final class State {
-        public String name = "David", greeting = "Buenas noches,", time = "20:45", date = "JUEVES 17 DE DICIEMBRE", weather = "--°C",
+        public String name = "", greeting = "Buenas noches,", time = "20:45", date = "JUEVES 17 DE DICIEMBRE", weather = "--°C",
                 network = "Sin red", ping = "-- ms", screenTime = "--", screenNote = "Falta dar permiso",
                 storage = "--", storageNote = "", ram = "--";
         public float screenRatio, storageRatio;
@@ -112,7 +112,8 @@ public final class Ui {
     private static void clock(G g, State s) {
         g.text(s.date, 68, 124, 22, G.DOT_BOLD, GREY);
         g.text(s.time, 62, 268, 176, G.DOT, FG);
-        String hello = s.greeting + " " + s.name;
+        // Sin nombre, el saludo va solo y sin la coma.
+        String hello = s.name.length() == 0 ? s.greeting.replace(",", "") : s.greeting + " " + s.name;
         g.text(hello, 70, 318, 21, G.SANS, GREY);
         g.circle(70 + g.measure(hello, 21, G.SANS) + 12, 311, 4, RED);
     }

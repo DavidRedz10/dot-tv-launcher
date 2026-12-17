@@ -42,7 +42,8 @@ La IP de mi TV es <IP_DEL_TV>. Averigua tú la marca, el modelo y la versión de
    (com.google.android.apps.tv.launcherx). Si tienes dudas, déjalo encendido.
 6. Instala la pantalla de inicio: descarga https://github.com/DavidRedz10/dot-tv-launcher y
    ejecuta su install.sh con mi TV. Muéstrame las apps instaladas, pregúntame cuáles quiero en
-   la pantalla (máximo 8) y pásaselas. Usa el APK de dist/, sin compilar.
+   la pantalla (máximo 8) y pásaselas. Pregúntame también cómo quiero que me salude y pásale
+   ese nombre (sh install.sh IP "apps" "nombre"). Usa el APK de dist/, sin compilar.
    Si el script quiere apagar la pantalla de inicio del TV, pregúntame; solo si acepto, repite
    con YES=1. No uses GOOGLE_TV=1. Si es Google TV, guíame para activar "Home button" en
    Accesibilidad.
@@ -83,7 +84,10 @@ En **Google TV** el script deja el inicio original activo. Para que el botón Ho
 
 ## Personalizar
 
-    adb shell am start -n com.davidredz.dotos/.MainActivity --es name David \
+El saludo usa el nombre que des al instalar. Sin nombre dice solo "Buenos días", "Buenas tardes" o
+"Buenas noches". Para cambiarlo después:
+
+    adb shell am start -n com.davidredz.dotos/.MainActivity --es name "Ana" \
       --es city_lat 4.711 --es city_lon -74.072
 
 Las apps se eligen con el botón **+** y se ordenan manteniendo OK sobre una (flechas para moverla, OK para
