@@ -1,12 +1,22 @@
 # Everything OS: launcher estilo Nothing para Android TV
 
-![Vista previa de la pantalla de inicio de Everything OS](preview/vista-previa.png)
+Convierte la pantalla de inicio de tu TV en una interfaz minimalista inspirada en Nothing: sin
+recomendaciones, solo tu hora, tus apps y tus entradas.
 
-![Vista previa en modo claro](preview/vista-previa-claro.png)
+| Antes: Google TV | Después: Everything OS |
+|---|---|
+| ![Pantalla de inicio original de Google TV](docs/antes.jpg) | ![Everything OS en el mismo televisor](docs/despues.png) |
 
-*Vista previa dibujada en el PC, con datos de ejemplo e iniciales en lugar de los iconos.*
+*Capturas de un televisor real.*
 
-Primera versión. **Compilada, pero todavía sin probar en un televisor.**
+## Qué incluye
+
+- Hora en formato de 12 horas, fecha, saludo con tu nombre y el clima de tu ciudad.
+- Hasta 8 apps, con iconos en un solo color, en el orden que quieras.
+- Acceso directo a las entradas HDMI, cada una con el nombre que le pongas.
+- Mini reproductor de Spotify con carátula, anterior, pausa y siguiente.
+- Tema claro, oscuro o automático, señal Wi-Fi y temporizador de apagado.
+- Reloj como protector de pantalla.
 
 Basado en la idea, los scripts de instalación y `HomeButton.java` de [tv-detox](https://github.com/Ansub/tv-detox)
 de Ansub Khan (licencia MIT, ver `LICENSE`). La pantalla de inicio es nueva. Fuente Doto (OFL, `assets/OFL-Doto.txt`).
@@ -76,7 +86,8 @@ entrada.
 
 ## Notas y advertencias
 
-- Todavía no está probado en un televisor real.
+- Probada en un solo televisor con Google TV. En otras marcas y modelos puede comportarse distinto.
+- `undo.sh` está incluido para volver atrás, pero todavía falta probarlo en un televisor.
 - Apagar apps del sistema puede dejar un TV sin arrancar. Úsalo bajo tu propio riesgo.
 - Las entradas HDMI aparecen solo en televisores, no en cajas como Chromecast. Si una no abre, usa el
   botón de entrada del control.
@@ -88,6 +99,12 @@ entrada.
 2. En el PC instala `adb` (platform-tools).
 3. Desde esta carpeta (en Windows, con Git Bash): `sh install.sh <IP_DEL_TV>`
 4. Para volver atrás: `sh undo.sh <IP_DEL_TV>`
+
+El script acepta, en este orden, apps, nombre y ciudad. Usa `""` para dejar uno como está:
+
+    sh install.sh <IP_DEL_TV> "" "Ana" "Medellin"
+
+Para actualizar: `git pull` y vuelve a ejecutar `sh install.sh <IP_DEL_TV>`. Tus ajustes se conservan.
 
 En **Google TV** el script deja el inicio original activo. Para que el botón Home abra Everything OS, activa
 "Home button" en Ajustes > Accesibilidad. Mantener Atrás abre el inicio de Google TV.
@@ -129,6 +146,15 @@ permiten y entonces el botón no aparece. Para desinstalar usa `undo.sh`, que qu
 
 `key.jks` firma las actualizaciones. Guárdalo y no lo subas a GitHub.
 
+## Vista previa del modo claro
+
+![Vista previa en modo claro](preview/vista-previa-claro.png)
+
+*Dibujada en el PC, con datos de ejemplo e iniciales en lugar de los iconos.*
+
 ## Limitaciones
 
-- La vista previa usa iniciales y datos de ejemplo. En el TV salen los iconos reales en blanco y negro.
+- El mini reproductor solo muestra lo que suena en la app de Spotify del TV.
+- El temporizador de apagado no aparece en los televisores que no lo permiten.
+- Algunos iconos pueden conservar parte de su fondo, como el de Disney+ en la captura. Puedes reemplazarlos
+  con tus propios dibujos (ver [Personalizar](#personalizar)).
