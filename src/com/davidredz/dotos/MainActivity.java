@@ -398,10 +398,15 @@ public class MainActivity extends Activity {
 
         @Override public boolean onKeyDown(int code, KeyEvent e) {
             int row = state.row, col = state.col;
-            if (code == KeyEvent.KEYCODE_DPAD_UP) row = Math.max(0, row - (row == 3 && state.inputs.isEmpty() ? 2 : 1));
-            else if (code == KeyEvent.KEYCODE_DPAD_DOWN) row = Math.min(3, row + (row == 1 && state.inputs.isEmpty() ? 2 : 1));
-            else if (code == KeyEvent.KEYCODE_DPAD_LEFT) col--;
-            else if (code == KeyEvent.KEYCODE_DPAD_RIGHT) col++;
+            if (code == KeyEvent.KEYCODE_DPAD_UP) row = row == 3 ? 1 : Math.max(0, row - 1);
+            else if (code == KeyEvent.KEYCODE_DPAD_DOWN) row = row == 0 ? 1 : row == 1 ? (state.inputs.isEmpty() ? 3 : 2) : row;
+            else if (code == KeyEvent.KEYCODE_DPAD_LEFT) {
+                if (row == 3 && col == 0 && !state.inputs.isEmpty()) { row = 2; col = state.inputs.size() - 1; }
+                else col--;
+            } else if (code == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                if (row == 2 && col == state.inputs.size() - 1) { row = 3; col = 0; }
+                else col++;
+            }
             else if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER) {
                 if (e.getRepeatCount() == 0) okDown = true;
                 return true;

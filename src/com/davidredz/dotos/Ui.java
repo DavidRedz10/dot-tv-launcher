@@ -93,18 +93,25 @@ public final class Ui {
         g.circle(70 + g.measure(hello, 21, G.SANS) + 12, 311, 4, RED);
     }
 
-    /** Selector de entrada, alineado a la izquierda debajo de las apps. */
+    /** Selector de entrada, abajo a la izquierda. Los nombres largos se recortan. */
     private static void inputs(G g, State s) {
         float x = 68;
         for (int i = 0; i < s.inputs.size(); i++) {
-            String name = s.inputs.get(i);
-            float w = g.measure(name, 15, G.SANS) + 62;
+            String name = fit(g, s.inputs.get(i), 19, G.SANS, 78);
+            float w = Math.min(146, g.measure(name, 19, G.SANS) + 76);
             boolean f = s.row == 2 && s.col == i;
-            g.rect(x, 524, w, 36, 18, f ? FG : CARD);
-            port(g, x + 16, 536, f ? BG : FG);
-            g.text(name, x + 46, 547, 15, G.SANS, f ? BG : FG);
+            g.rect(x, 654, w, 64, 22, f ? FG : CARD);
+            port(g, x + 18, 678, f ? BG : FG);
+            g.text(name, x + 58, 693, 19, G.SANS, f ? BG : FG);
             x += w + 10;
         }
+    }
+
+    private static String fit(G g, String text, float size, int font, float max) {
+        if (g.measure(text, size, font) <= max) return text;
+        while (text.length() > 1 && g.measure(text + "…", size, font) > max)
+            text = text.substring(0, text.length() - 1);
+        return text + "…";
     }
 
     /** Conector HDMI en matriz de puntos, con los contactos en rojo. */
@@ -113,7 +120,7 @@ public final class Ui {
         for (int r = 0; r < rows.length; r++)
             for (int c = 0; c < rows[r].length(); c++) {
                 char p = rows[r].charAt(c);
-                if (p != '.') g.rect(x + c * 2.4f, y + r * 2.4f, 2.1f, 2.1f, 0, p == 'o' ? RED : color);
+                if (p != '.') g.rect(x + c * 3.3f, y + r * 3.3f, 2.9f, 2.9f, 0, p == 'o' ? RED : color);
             }
     }
 
@@ -141,28 +148,31 @@ public final class Ui {
         }
     }
 
+    /** Estadísticas compactas en la esquina inferior derecha. */
     private static void cards(G g, State s) {
-        card(g, s, 0, "TIEMPO EN PANTALLA", s.screenTime, s.screenNote);
-        card(g, s, 1, "ALMACENAMIENTO", s.storage + " libres", s.storageNote);
-        card(g, s, 2, "RED", s.ping, "RAM libre " + s.ram);
-        ring(g, 68 + 390 - 52, 660, s.screenRatio);
-        ring(g, 68 + 409 + 390 - 52, 660, s.storageRatio);
+        card(g, s, 0, "EN PANTALLA", s.screenTime, s.screenNote, 130);
+        card(g, s, 1, "ESPACIO LIBRE", s.storage, s.storageNote, 130);
+        card(g, s, 2, "RED", s.ping, "RAM libre " + s.ram, 162);
+        ring(g, CARDS_X + 160, 682, s.screenRatio);
+        ring(g, CARDS_X + 196 + 160, 682, s.storageRatio);
     }
 
-    private static void card(G g, State s, int i, String head, String value, String foot) {
-        float x = 68 + i * 409, y = 602;
-        g.rect(x, y, 390, 116, 24, CARD);
-        if (s.row == 3 && s.col == i) g.stroke(x, y, 390, 116, 24, FG, 2.5f, false);
-        g.text(head, x + 24, y + 33, 14, G.DOT_BOLD, GREY);
-        g.text(value, x + 24, y + 69, 26, G.SANS, FG);
-        g.text(foot, x + 24, y + 94, 13, G.SANS, GREY);
+    private static final float CARDS_X = WIDTH - 68 - 578;
+
+    private static void card(G g, State s, int i, String head, String value, String foot, float room) {
+        float x = CARDS_X + i * 196, y = 622;
+        g.rect(x, y, 186, 96, 22, CARD);
+        if (s.row == 3 && s.col == i) g.stroke(x, y, 186, 96, 22, FG, 2.5f, false);
+        g.text(head, x + 16, y + 28, 13, G.DOT_BOLD, GREY);
+        g.text(fit(g, value, 21, G.SANS, room), x + 16, y + 59, 21, G.SANS, FG);
+        g.text(fit(g, foot, 12, G.SANS, room), x + 16, y + 80, 12, G.SANS, GREY);
     }
 
     /** Anillo de puntos: cuántos se encienden según la proporción. */
     private static void ring(G g, float cx, float cy, float ratio) {
         for (int i = 0; i < 24; i++) {
             double a = -Math.PI / 2 + i * Math.PI / 12;
-            g.circle(cx + (float) Math.cos(a) * 24, cy + (float) Math.sin(a) * 24, 2.6f,
+            g.circle(cx + (float) Math.cos(a) * 15, cy + (float) Math.sin(a) * 15, 1.8f,
                     i < Math.round(ratio * 24) ? FG : DIM);
         }
     }
