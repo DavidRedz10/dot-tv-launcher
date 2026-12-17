@@ -152,6 +152,11 @@ public class MainActivity extends Activity {
         int hour = c.get(Calendar.HOUR_OF_DAY);
         state.greeting = hour >= 5 && hour < 12 ? "Buenos días," : hour >= 12 && hour < 19 ? "Buenas tardes," : "Buenas noches,";
         state.time = String.format(Locale.US, "%02d:%02d", hour, c.get(Calendar.MINUTE));
+        String[] days = {"DOMINGO", "LUNES", "MARTES", "MIERCOLES", "JUEVES", "VIERNES", "SABADO"};
+        String[] months = {"ENERO", "FEBRERO", "MARZO", "ABRIL", "MAYO", "JUNIO", "JULIO", "AGOSTO",
+                "SEPTIEMBRE", "OCTUBRE", "NOVIEMBRE", "DICIEMBRE"};
+        state.date = days[c.get(Calendar.DAY_OF_WEEK) - 1] + " " + c.get(Calendar.DAY_OF_MONTH)
+                + " DE " + months[c.get(Calendar.MONTH)];
         state.name = prefs().getString("name", "David");
         state.light = "claro".equals(prefs().getString("theme", "oscuro"));
 
